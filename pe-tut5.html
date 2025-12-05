@@ -1,0 +1,486 @@
+<html>
+<head>
+<title>Iczelion's PE Tutorial 5: Section Table</title>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<meta http-equv="Pragma" content="no-cache">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+</head>
+
+<body bgcolor="#003366" text="#FFFFFF" link="#FFFFCC" vlink="#FFCCCC" alink="#CCFFCC">
+<h1 align="center"><font face="Arial, Helvetica, sans-serif" color="#FFFFCC">Tutorial 
+  5: Section Table</font></h1>
+<p><font face="MS Sans Serif" size="-1">Download <a href="files/pe-tut05.zip">the 
+  example</a>.</font></p>
+<h3><font face="MS Sans Serif">Theory:</font></h3>
+<p><font face="MS Sans Serif" size="-1">Up to this tutorial, we learned about 
+  the DOS header, the PE header. What remains is the section table. A section 
+  table is actually an array of structure immediately following the PE header. 
+  The number of the array members is determined by <font color="#FFFFCC"><b>NumberOfSections</b></font> 
+  field in the file header (<font color="#CCFFCC"><b>IMAGE_FILE_HEADER</b></font>) 
+  structure. The structure is called <font color="#CCFFCC"><b>IMAGE_SECTION_HEADER</b></font>.</font></p>
+<p><font face="MS Sans Serif" size="-1"><b>IMAGE_SIZEOF_SHORT_NAME equ 8 </b></font></p>
+<p><font face="MS Sans Serif" size="-1"><b>IMAGE_SECTION_HEADER STRUCT <br>
+  &nbsp;&nbsp;&nbsp;Name1 db IMAGE_SIZEOF_SHORT_NAME dup(?) <br>
+  &nbsp;&nbsp;&nbsp;union Misc <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;PhysicalAddress dd ? <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;VirtualSize dd ? <br>
+  &nbsp;&nbsp;&nbsp;ends <br>
+  &nbsp;&nbsp;&nbsp;VirtualAddress dd ? <br>
+  &nbsp;&nbsp;&nbsp;SizeOfRawData dd ? <br>
+  &nbsp;&nbsp;&nbsp;PointerToRawData dd ? <br>
+  &nbsp;&nbsp;&nbsp;PointerToRelocations dd ? <br>
+  &nbsp;&nbsp;&nbsp;PointerToLinenumbers dd ? <br>
+  &nbsp;&nbsp;&nbsp;NumberOfRelocations dw ? <br>
+  &nbsp;&nbsp;&nbsp;NumberOfLinenumbers dw ? <br>
+  &nbsp;&nbsp;&nbsp;Characteristics dd ? <br>
+  IMAGE_SECTION_HEADER ENDS </b></font></p>
+<p><font face="MS Sans Serif" size="-1">Again, not all members are useful. I'll 
+  describe only the ones that are really important.</font></p>
+<table border="1" cellspacing="2" cellpadding="2" align="center">
+  <tr bgcolor="#006666"> 
+    <th><b><font face="MS Sans Serif" size="-1">Field</font></b></th>
+    <th><font face="MS Sans Serif" size="-1">Meanings</font></th>
+  </tr>
+  <tr bgcolor="#003333"> 
+    <td><b><font face="MS Sans Serif" size="-1">Name1</font></b></td>
+    <td><font face="MS Sans Serif" size="-1">Actually the name of this field is 
+      &quot;name&quot; but the word &quot;name&quot; is an MASM keyword so we 
+      have to use &quot;Name1&quot; instead. This member contains the name of 
+      the section. Note that the maximum length is 8 bytes. The name is just a 
+      label, nothing more. You can use any name or even leave this field blank. 
+      Note that there is no mention of the terminating null. The name is<font color="#FF0000"><b> 
+      not </b></font>an ASCIIZ string so don't expect it to be terminated with 
+      a null.</font></td>
+  </tr>
+  <tr bgcolor="#003333"> 
+    <td><b><font face="MS Sans Serif" size="-1">VirtualAddress</font></b></td>
+    <td><font face="MS Sans Serif" size="-1">The RVA of the section. The PE loader 
+      examines and uses the value in this field when it's mapping the section 
+      into memory. Thus if the value in this field is 1000h and the PE file is 
+      loaded at 400000h, the section will be loaded at 401000h.</font></td>
+  </tr>
+  <tr bgcolor="#003333"> 
+    <td><b><font face="MS Sans Serif" size="-1">SizeOfRawData</font></b></td>
+    <td><font face="MS Sans Serif" size="-1">The size of the section's data rounded 
+      up to the next multiple of file alignment. The PE loader examines the value 
+      in this field so it knows how many bytes in the section it should map into 
+      memory.</font></td>
+  </tr>
+  <tr bgcolor="#003333"> 
+    <td><b><font face="MS Sans Serif" size="-1">PointerToRawData</font></b></td>
+    <td><font face="MS Sans Serif" size="-1">The file offset of the beginning 
+      of the section. The PE loader uses the value in this field to find where 
+      the data in the section is in the file.</font></td>
+  </tr>
+  <tr bgcolor="#003333"> 
+    <td><b><font face="MS Sans Serif" size="-1">Characteristics</font></b></td>
+    <td><font face="MS Sans Serif" size="-1">Contains flags such as whether this 
+      section contains executable code, initialized data, uninitialized data, 
+      can it be written to or read from.</font></td>
+  </tr>
+</table>
+<p><font face="MS Sans Serif" size="-1">Now that we know about <font color="#CCFFCC"><b>IMAGE_SECTION_HEADER</b></font> 
+  structure, let's see how we can emulate the PE loader's job:</font></p>
+<ol>
+  <li><font face="MS Sans Serif" size="-1">Read <font color="#FFFFCC"><b>NumberOfSections</b></font> 
+    in<font color="#CCFFCC"><b> IMAGE_FILE_HEADER</b></font> so we know how many 
+    sections there are in the file.</font></li>
+  <li><font face="MS Sans Serif" size="-1">Use the value in <font color="#CCFFCC"><b>SizeOfHeaders</b></font> 
+    as the file offset of the section table and moves the file pointer to that 
+    offset.</font></li>
+  <li><font face="MS Sans Serif" size="-1">Walk the structure array, examining 
+    each member.</font></li>
+  <li><font face="MS Sans Serif" size="-1">For each structure, we obtain the value 
+    in <font color="#FFFFCC"><b>PointerToRawData</b></font> and move the file 
+    pointer to that offset. Then we read the value in <font color="#FFFFCC"><b>SizeOfRawData 
+    </b></font>so we know how many bytes we should map into memory. Read the value 
+    in <font color="#FFFFCC"><b>VirtualAddress</b></font> and add the value in 
+    <font color="#FFFFCC"> <b>ImageBase</b></font> to it to get the virtual address 
+    the section should start from. And then we are ready to map the section into 
+    memory and mark the attribute of the memory according to the flags in <font color="#FFFFCC"><b>Characteristics</b></font>.</font></li>
+  <li><font face="MS Sans Serif" size="-1">Walk the array until all the sections 
+    are processed.</font></li>
+</ol>
+<p><font face="MS Sans Serif" size="-1">Note that we didn't make use the the name 
+  of the section: it's not really necessary.</font></p>
+<h3><font face="Arial, Helvetica, sans-serif">Example:</font></h3>
+<p><font face="MS Sans Serif" size="-1">This example opens a PE file and walks 
+  the section table, showing the information about the sections in a listview 
+  control. </font></p>
+<p><font face="Fixedsys">.386 <br>
+  .model flat,stdcall <br>
+  option casemap:none <br>
+  include \masm32\include\windows.inc <br>
+  include \masm32\include\kernel32.inc <br>
+  include \masm32\include\comdlg32.inc <br>
+  include \masm32\include\user32.inc <br>
+  include \masm32\include\comctl32.inc <br>
+  includelib \masm32\lib\comctl32.lib <br>
+  includelib \masm32\lib\user32.lib <br>
+  includelib \masm32\lib\kernel32.lib <br>
+  includelib \masm32\lib\comdlg32.lib <br>
+  <br>
+  IDD_SECTIONTABLE equ 104 <br>
+  IDC_SECTIONLIST equ 1001 <br>
+  <br>
+  SEH struct <br>
+  PrevLink dd ? ; the address of the previous seh structure <br>
+  CurrentHandler dd ? ; the address of the new exception handler <br>
+  SafeOffset dd ? ; The offset where it's safe to continue execution <br>
+  PrevEsp dd ? ; the old value in esp <br>
+  PrevEbp dd ? ; The old value in ebp <br>
+  SEH ends <br>
+  <br>
+  .data <br>
+  AppName db "PE tutorial no.5",0 <br>
+  ofn OPENFILENAME <> <br>
+  FilterString db "Executable Files (*.exe, *.dll)",0,"*.exe;*.dll",0 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; db 
+  "All Files",0,"*.*",0,0 <br>
+  FileOpenError db "Cannot open the file for reading",0 <br>
+  FileOpenMappingError db "Cannot open the file for memory mapping",0 <br>
+  FileMappingError db "Cannot map the file into memory",0 <br>
+  FileInValidPE db "This file is not a valid PE",0 <br>
+  template db "%08lx",0 <br>
+  SectionName db "Section",0 <br>
+  VirtualSize db "V.Size",0 <br>
+  VirtualAddress db "V.Address",0 <br>
+  SizeOfRawData db "Raw Size",0 <br>
+  RawOffset db "Raw Offset",0 <br>
+  Characteristics db "Characteristics",0 <br>
+  <br>
+  .data? <br>
+  hInstance dd ? <br>
+  buffer db 512 dup(?) <br>
+  hFile dd ? <br>
+  hMapping dd ? <br>
+  pMapping dd ? <br>
+  ValidPE dd ? <br>
+  NumberOfSections dd ? <br>
+  <br>
+  .code <br>
+  start proc <br>
+  LOCAL seh:SEH <br>
+  &nbsp;&nbsp; invoke GetModuleHandle,NULL <br>
+  &nbsp;&nbsp;&nbsp;mov hInstance,eax <br>
+  &nbsp;&nbsp;&nbsp;mov ofn.lStructSize,SIZEOF ofn <br>
+  &nbsp;&nbsp; mov ofn.lpstrFilter, OFFSET FilterString <br>
+  &nbsp;&nbsp; mov ofn.lpstrFile, OFFSET buffer <br>
+  &nbsp;&nbsp; mov ofn.nMaxFile,512 <br>
+  &nbsp;&nbsp; mov ofn.Flags, OFN_FILEMUSTEXIST or OFN_PATHMUSTEXIST or OFN_LONGNAMES 
+  or OFN_EXPLORER or OFN_HIDEREADONLY <br>
+  &nbsp;&nbsp; invoke GetOpenFileName, ADDR ofn <br>
+  &nbsp;&nbsp; .if eax==TRUE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke CreateFile, addr buffer, GENERIC_READ, 
+  FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .if eax!=INVALID_HANDLE_VALUE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov hFile, eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke CreateFileMapping, hFile, 
+  NULL, PAGE_READONLY,0,0,0 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .if eax!=NULL <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov hMapping, 
+  eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke MapViewOfFile,hMapping,FILE_MAP_READ,0,0,0 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .if eax!=NULL 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov 
+  pMapping,eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  assume fs:nothing <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  push fs:[0] <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  pop seh.PrevLink <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov seh.CurrentHandler,offset SEHHandler <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov seh.SafeOffset,offset FinalExit <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  lea eax,seh <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov fs:[0], eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov seh.PrevEsp,esp <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov seh.PrevEbp,ebp <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov edi, pMapping <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  assume edi:ptr IMAGE_DOS_HEADER <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  .if [edi].e_magic==IMAGE_DOS_SIGNATURE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  add edi, [edi].e_lfanew <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;assume 
+  edi:ptr IMAGE_NT_HEADERS <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  .if [edi].Signature==IMAGE_NT_SIGNATURE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov ValidPE, TRUE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.else 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  mov ValidPE, FALSE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  .endif <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  &nbsp;.else <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov 
+  ValidPE,FALSE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  .endif <br>
+  FinalExit: <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;push 
+  seh.PrevLink <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  pop fs:[0] <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  .if ValidPE==TRUE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  call ShowSectionInfo <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  .else <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  invoke MessageBox, 0, addr FileInValidPE, addr AppName, MB_OK+MB_ICONINFORMATION 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  .endif <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  invoke UnmapViewOfFile, pMapping <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .else <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
+  invoke MessageBox, 0, addr FileMappingError, addr AppName, MB_OK+MB_ICONERROR 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.endif <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke CloseHandle,hMapping 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .else <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke MessageBox, 0, 
+  addr FileOpenMappingError, addr AppName, MB_OK+MB_ICONERROR <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .endif <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke CloseHandle, hFile <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;.else <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke MessageBox, 0, addr FileOpenError, 
+  addr AppName, MB_OK+MB_ICONERROR <br>
+  &nbsp;&nbsp;&nbsp; .endif <br>
+  &nbsp;&nbsp;.endif <br>
+  &nbsp;&nbsp;invoke ExitProcess, 0 <br>
+  &nbsp;&nbsp;invoke InitCommonControls <br>
+  start endp <br>
+  <br>
+  SEHHandler proc C uses pExcept:DWORD,pFrame:DWORD,pContext:DWORD,pDispatch:DWORD 
+  <br>
+  &nbsp;&nbsp; mov edx,pFrame <br>
+  &nbsp;&nbsp; assume edx:ptr SEH <br>
+  &nbsp;&nbsp;&nbsp;mov eax,pContext <br>
+  &nbsp;&nbsp; assume eax:ptr CONTEXT <br>
+  &nbsp;&nbsp; push [edx].SafeOffset <br>
+  &nbsp;&nbsp; pop [eax].regEip <br>
+  &nbsp;&nbsp; push [edx].PrevEsp <br>
+  &nbsp;&nbsp; pop [eax].regEsp <br>
+  &nbsp;&nbsp; push [edx].PrevEbp <br>
+  &nbsp;&nbsp; pop [eax].regEbp <br>
+  &nbsp;&nbsp; mov ValidPE, FALSE <br>
+  &nbsp;&nbsp; mov eax,ExceptionContinueExecution <br>
+  &nbsp;&nbsp; ret <br>
+  SEHHandler endp <br>
+  <br>
+  DlgProc proc uses edi esi hDlg:DWORD, uMsg:DWORD, wParam:DWORD, lParam:DWORD 
+  <br>
+  &nbsp;&nbsp; LOCAL lvc:LV_COLUMN <br>
+  &nbsp;&nbsp; LOCAL lvi:LV_ITEM <br>
+  &nbsp;&nbsp; .if uMsg==WM_INITDIALOG <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov esi, lParam <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.imask,LVCF_FMT or LVCF_TEXT or LVCF_WIDTH 
+  or LVCF_SUBITEM <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.fmt,LVCFMT_LEFT <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.lx,80 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.iSubItem,0 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.pszText,offset SectionName <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTCOLUMN,0,addr 
+  lvc inc lvc.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.fmt,LVCFMT_RIGHT <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.pszText,offset VirtualSize <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTCOLUMN,1,addr 
+  lvc <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvc.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.pszText,offset VirtualAddress <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTCOLUMN,2,addr 
+  lvc <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvc.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.pszText,offset SizeOfRawData <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTCOLUMN,3,addr 
+  lvc <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvc.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.pszText,offset RawOffset <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTCOLUMN,4,addr 
+  lvc <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvc.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvc.pszText,offset Characteristics <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTCOLUMN,5,addr 
+  lvc <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov ax, NumberOfSections <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; movzx eax,ax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov edi,eax &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.imask,LVIF_TEXT <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.iItem,0 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; assume esi:ptr IMAGE_SECTION_HEADER <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .while edi>0 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.iSubItem,0 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke RtlZeroMemory,addr buffer,9 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke lstrcpyn,addr buffer,addr 
+  [esi].Name1,8 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; lea eax,buffer <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.pszText,eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTITEM,0,addr 
+  lvi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke wsprintf,addr buffer,addr 
+  template,[esi].Misc.VirtualSize <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; lea eax,buffer <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.pszText,eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvi.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_SETITEM,0,addr 
+  lvi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke wsprintf,addr buffer,addr 
+  template,[esi].VirtualAddress <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; lea eax,buffer <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.pszText,eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvi.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_SETITEM,0,addr 
+  lvi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke wsprintf,addr buffer,addr 
+  template,[esi].SizeOfRawData <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; lea eax,buffer <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov lvi.pszText,eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvi.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_SETITEM,0,addr 
+  lvi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke wsprintf,addr buffer,addr 
+  template,[esi].PointerToRawData <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; lea eax,buffer <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.pszText,eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvi.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_SETITEM,0,addr 
+  lvi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke wsprintf,addr buffer,addr 
+  template,[esi].Characteristics <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; lea eax,buffer <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.pszText,eax <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvi.iSubItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_SETITEM,0,addr 
+  lvi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; inc lvi.iItem <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; dec edi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; add esi, sizeof IMAGE_SECTION_HEADER 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .endw <br>
+  &nbsp;&nbsp; .elseif <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; uMsg==WM_CLOSE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke EndDialog,hDlg,NULL 
+  <br>
+  &nbsp;&nbsp; .else <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov eax,FALSE <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ret <br>
+  &nbsp;&nbsp;&nbsp;.endif <br>
+  &nbsp;&nbsp; mov eax,TRUE <br>
+  &nbsp;&nbsp; ret <br>
+  DlgProc endp <br>
+  <br>
+  ShowSectionInfo proc uses edi <br>
+  &nbsp;&nbsp; mov edi, pMapping <br>
+  &nbsp;&nbsp; assume edi:ptr IMAGE_DOS_HEADER <br>
+  &nbsp;&nbsp; add edi, [edi].e_lfanew <br>
+  &nbsp;&nbsp; assume edi:ptr IMAGE_NT_HEADERS <br>
+  &nbsp;&nbsp; mov ax,[edi].FileHeader.NumberOfSections <br>
+  &nbsp;&nbsp; movzx eax,ax <br>
+  &nbsp;&nbsp; mov NumberOfSections,eax <br>
+  &nbsp;&nbsp; add edi,sizeof IMAGE_NT_HEADERS <br>
+  &nbsp;&nbsp; invoke DialogBoxParam, hInstance, IDD_SECTIONTABLE,NULL, addr DlgProc, 
+  edi<br>
+  &nbsp;&nbsp; ret <br>
+  ShowSectionInfo endp <br>
+  end start </font></p>
+<h3><font face="Arial, Helvetica, sans-serif">Analysis:</font></h3>
+<p><font face="MS Sans Serif" size="-1">This example reuses the code of the example 
+  in PE tutorial 2. After it verifies that the file is a valid PE, it calls a 
+  function, ShowSectionInfo.</font></p>
+<p><font face="Fixedsys">ShowSectionInfo proc uses edi <br>
+  &nbsp;&nbsp; mov edi, pMapping <br>
+  &nbsp;&nbsp; assume edi:ptr IMAGE_DOS_HEADER <br>
+  &nbsp;&nbsp; add edi, [edi].e_lfanew</font><font face="Fixedsys"><br>
+  &nbsp;&nbsp; assume edi:ptr IMAGE_NT_HEADERS</font></p>
+<p><font face="MS Sans Serif" size="-1">We use edi as the pointer to the data 
+  in the PE file. At first, we initialize it to the value of pMapping which is 
+  the address of the DOS header. Then we add the value in <font color="#FFFFCC"><b>e_lfanew</b></font> 
+  to it so it now contains the address of the PE header.</font></p>
+<p><font face="Fixedsys"> &nbsp;&nbsp; mov ax,[edi].FileHeader.NumberOfSections<br>
+  &nbsp;&nbsp; mov NumberOfSections,ax </font></p>
+<p><font face="MS Sans Serif" size="-1">Since we need to walk the section table, 
+  we must obtain the number of sections in this file. That's the value in NumberOfSections 
+  member of the file header. Don't forget that this member is of word size.</font></p>
+<p><font face="Fixedsys"> &nbsp;&nbsp; add edi,sizeof IMAGE_NT_HEADERS </font></p>
+<p><font face="MS Sans Serif" size="-1">Edi currently contains the address of 
+  the PE header. Adding the size of the PE header to it will make it point at 
+  the section table.</font></p>
+<p><font face="Fixedsys"> &nbsp;&nbsp; invoke DialogBoxParam, hInstance, IDD_SECTIONTABLE,NULL, 
+  addr DlgProc, edi</font></p>
+<p><font face="MS Sans Serif" size="-1">Call <font color="#FFFFCC"><b>DialogBoxParam</b></font> 
+  to show the dialog box containing the listview control. Note that we pass the 
+  address of the section table as its last parameter. This value will be available 
+  in lParam during <font color="#CCFFCC"><b>WM_INITDIALOG</b></font> message. 
+  </font></p>
+<p><font face="MS Sans Serif" size="-1">In the dialog box procedure, in response 
+  to WM_INITDIALOG message, we store the value of lParam (address of the section 
+  table) in esi, the number of sections in edi and then dress up the listview 
+  control. When everything is ready, we enter a loop which will insert the info 
+  about each section into the listview control. This part is very simple.</font></p>
+<p><font face="Fixedsys">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .while edi>0 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.iSubItem,0 </font></p>
+<p><font face="MS Sans Serif" size="-1">Put this string in the first column.</font></p>
+<p><font face="Fixedsys"> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke 
+  RtlZeroMemory,addr buffer,9 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke lstrcpyn,addr buffer,addr 
+  [esi].Name1,8 <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; lea eax,buffer <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov lvi.pszText,eax </font></p>
+<p><font face="MS Sans Serif" size="-1">We will display the name of the section 
+  but we must convert it to an ASCIIZ string first.</font></p>
+<p><font face="Fixedsys"> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke 
+  SendDlgItemMessage,hDlg,IDC_SECTIONLIST,LVM_INSERTITEM,0,addr lvi </font></p>
+<p><font face="MS Sans Serif" size="-1">Then we display it in the first column.<br>
+  We continue with this scheme until the last value we want to display for this 
+  section is displayed. Then we must move to the next structure.</font> </p>
+<p><font face="Fixedsys">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; dec 
+  edi <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; add esi, sizeof IMAGE_SECTION_HEADER 
+  <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .endw </font></p>
+<p><font face="MS Sans Serif" size="-1">We decrement the value in edi for each 
+  section processed. And we add the size of <font color="#CCFFCC"><b>IMAGE_SECTION_HEADER</b></font> 
+  to esi so it contains the address of the next <font color="#CCFFCC"><b>IMAGE_SECTION_HEADER</b></font> 
+  structure.</font></p>
+<p><font face="MS Sans Serif" size="-1">The steps in walking the section table 
+  are:</font></p>
+<ol>
+  <li><font face="MS Sans Serif" size="-1">Verify that the file is a valid PE</font></li>
+  <li><font face="MS Sans Serif" size="-1">Go to the beginning of the PE header</font></li>
+  <li><font face="MS Sans Serif" size="-1">Obtain the number of sections from 
+    <font color="#FFFFCC"> <b>NumberOfSections</b></font> field in the file header.</font></li>
+  <li><font face="MS Sans Serif" size="-1">Go to the section table either by adding 
+    <font color="#FFFFCC"> <b>ImageBase</b></font> to <font color="#FFFFCC"><b>SizeOfHeaders</b></font> 
+    or by adding the address of the PE header to the size of the PE header. (The 
+    section table immediately follows the PE header). If you don't use file mapping, 
+    you need to move the file pointer to the section table using <font color="#FFFFCC"><b>SetFilePointer</b></font>. 
+    The file offset of the section table is in <font color="#FFFFCC"><b>SizeOfHeaders</b></font>.(<font color="#FFFFCC"><b>SizeOfHeaders</b></font> 
+    is a member of <font color="#CCFFCC"><b>IMAGE_OPTIONAL_HEADER</b></font>)</font></li>
+  <li><font face="MS Sans Serif" size="-1">Process each <font color="#CCFFCC"><b>IMAGE_SECTION_HEADER</b></font> 
+    structure.</font></li>
+</ol>
+<hr>
+<p align="center"><b><font face="MS Sans Serif" size="-1">[<a href="http://www.programminghorizon.com/win32assembly/">Iczelion's 
+  Win32 Assembly Homepage</a>]</font></b></p>
+<p>&nbsp;</p>
+</body>
+</html>

@@ -1,0 +1,819 @@
+<HTML>
+<HEAD>
+   <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=iso-8859-1">
+   <META NAME="Author" CONTENT="Iczelion">
+   <META NAME="GENERATOR" CONTENT="Mozilla/4.04 [en] (Win95; I) [Netscape]">
+   <META HTTP-EQUIV="Pragma" CONTENT="no-cache">
+   <META HTTP-EQUIV="Cache-Control" CONTENT="no-cache, no-store, must-revalidate">
+   <TITLE>Iczelion's Guide to Winsock Programming</TITLE>
+</HEAD>
+<BODY TEXT="#000000" BGCOLOR="#FFFFFF" LINK="#FF0000" VLINK="#800080" ALINK="#0000FF" NOSAVE>
+<CENTER>
+<H1>
+<FONT COLOR="#006600">Iczelion's Guide to Winsock Programming</FONT></H1></CENTER>
+Winsock or windows socket takes the concept from Unix. The idea behind
+sockets is to use them as communication devices between different machines
+in the network. Each machine can create one or more sockets to connect
+to other machines. Sockets make uses of TCP/IP protocol as such, it operates
+in the higher network layers. We use sockets in any higher protocol that
+wants to use TCP/IP as its transport media such as HTTP,FTP and so on.
+The socket itself doesn't understand or care about the content that passes
+through it. It just does its job of sending and receiving data to from
+its remote counterpart.
+
+<P><B><FONT COLOR="#3333FF">Types of Socket</FONT></B>
+<BR>There are two types of socket: stream socket and datagram socket. A
+stream socket makes use of TCP so its transmission requires connection
+and is reliable. You use a stream socket when you want to send large files
+over the net or you want sequenced data packets (that is, the order of
+data packets is important). A datagram socket provides simple transfer
+of data. It's not guaranteed to be reliable (the data may not reach its
+destination), sequenced (the data packets may arrive in different order
+than intended), or unduplicated (the destination socket may receive two
+or more identical copies of the same data packets). HTTP and FTP and some
+other protocols use stream sockets while some broadcast protocols use datagram
+sockets.
+<BR>You can think of stream socket connection as a telephone chat. You
+first have to make a call and if the call is successful, a connection is
+established. Then you can exchange information with the other end in a
+reliable way. If some communication problem occurs you know of it immediately
+and can take measures to rectify it. Datagram socket connection is like
+sending several mails to someone. You cannot know beforehand that they
+will reach the intended person. Even if he received them, there's no guarantee
+that the mails will reach him in the order you sent. And the mails may
+not reach the target at all.
+<BR>The socket model sometimes uses client-server concept that is, one
+socket is thought of as server since it has services that it can render
+for other sockets, the opposite end is the client which asks the server
+for some services. HTTP and FTP make uses of this client-server concept.
+
+<P><B><FONT COLOR="#3333FF">Byte Ordering</FONT></B>
+<BR>Since we must deal with IP addresses in winsock programming, we should
+know of different byte ordering first. There are two types of byte ordering:
+big Endian and little Endian. In big Endian scheme, the leftmost byte are
+stored in the most significant byte. Little Endian scheme is the reverse
+of big Endian. For example, if the IP address is 205.34.67.24, in big Endian
+scheme it will be 205 34 67 24. But in little Endian, it will be 24 67
+34 205.
+<BR>Intel CPU uses little endian while some other CPUs such as Motorola
+uses big endian. The final word is: the internet uses big endian scheme
+so if you use a CPU with little endian byte ordering, you must convert
+the IP addresses before using them with the net.
+
+<P><B><FONT COLOR="#3333FF">Blocking and non-blocking modes</FONT></B>
+<BR>Socket functions can operate in two modes: blocking and non-blocking.
+Originally, in Berkeley Unix implementation, the sockets operate in blocking
+mode, that is, a socket function will not return until the operation is
+completed. We can call "blocking mode" synchronous operation and "non-blocking
+mode" asynchronous operation. Blocking operation may take an arbitrarily
+long time to complete such as waiting for the data to arrive from the remote
+socket. During that time, the program will seem frozen. This is usually
+unacceptable in Windows environment. So Windows implementation of socket
+API includes asynchronous (non-blocking) versions of the original blocking
+functions. You should use non-blocking versions whenever possible since
+it conforms to Windows paradigm and provides better results than the blocking
+ones.
+
+<P><B><FONT COLOR="#3333FF">Ports</FONT></B>
+<BR>When you create a socket and connect it to the remote socket, you must
+specify the port that the sockets will communicate with each other. Ports
+in this case is not hardware ports like COM1 or COM2. Ports in winsock
+programming are virtual ones for communication purpose only. Maybe an example
+will make this clear. Say, the server creates a socket and instructs it
+to listen for incoming connection on port 21, although there may be many
+network packets coming into the server, those packets that are destined
+for port number 21 will be routed to that socket. Several Internet protocols
+has their own default ports. HTTP uses port 80 (decimal) and FTP uses port
+21 (decimal). These are default ports only. It means if both client and
+server agree to communicate via different ports, they can do so without
+any repercussion.
+
+<P><B><FONT COLOR="#3333FF">Winsock Programming Overview</FONT></B>
+<BR>Programming winsock normally includes these steps:
+<OL>
+<LI>
+Initialize winsock dll</LI>
+
+<LI>
+Create socket</LI>
+
+<LI>
+Specify the operation mode: blocking or non-blocking</LI>
+
+<LI>
+Connect the socket</LI>
+
+<LI>
+Perform some tasks with the socket such as sending or receiving data</LI>
+
+<LI>
+Close the socket</LI>
+
+<LI>
+Release winsock dll</LI>
+</OL>
+We will explore these steps in some detail.
+<BR>
+<HR WIDTH="100%">
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Socket Library Initialization</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">You must call WSAStartup to initialize the winsock
+dll before using any winsock function. This function has the following
+syntax:</FONT>
+<UL><B><FONT COLOR="#993366">WSAStartup PROTO </FONT><FONT COLOR="#3333FF">wVersionRequired</FONT><FONT COLOR="#993366">:DWORD,
+</FONT><FONT COLOR="#3333FF">LPWSADATA</FONT><FONT COLOR="#993366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><FONT COLOR="#CC33CC">wVersionRequried</FONT><FONT COLOR="#990000">&nbsp;</FONT><FONT COLOR="#000000">
+== The winsock version your application wants to use. At this time, version
+1.1 and 2 are available. Version 1.1 ships with Windows 95 and version
+2.x comes with Windows NT 4.0. If you want to specify version 1.1, use
+101h if you want to use version 2.0, use 200h</FONT>
+<BR><FONT COLOR="#CC33CC">lpWSADATA</FONT><FONT COLOR="#000000"> == Pointer
+to WSADATA structure that the winsock dll will fill in. This structure
+contains implementation details of the current winsock dll. Normally, you
+just create an uninitialized instance of WSADATA and pass its address to
+WSAStartup.</FONT>
+
+<P><B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">WSAStartup returns NULL if the call is successful.
+Otherwise it returns error code. You can look up the error codes in winsock.hlp.
+This is the only winsock function that returns the actual error code because
+you cannot call WSAGetLastError if the socket dll is not initialized first.</FONT>
+
+<P><B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR><FONT COLOR="#000000">If this function is not successful, you cannot
+use any winsock function. In fact, this function also serves as a negotiation
+routine for the best version of winsock api service for the application.
+After the call is successful, WSADATA structure will be filled with the
+capabilities of the current winsock implementation. One of the members
+is the highest version of winsock that the library supports. Say, if the
+application requests for at least winsock version 1.1 support and the current
+winsock library can support version 2, WSAStartup call will be successful
+and the winsock library returns 200h in a member of WSADATA. If the application
+can make use of winsock 2 support, it may call WSACleanup to close the
+previous initialization and call WSAStartup again, this time with 200h
+in its wVersionRequired parameter. If your application supports only winsock
+1.1, you don't have to examine the WSADATA structure.</FONT>
+
+<P><B><FONT COLOR="#3333FF">Code Snippet:</FONT></B>
+<UL><B><FONT COLOR="#000000">.data</FONT></B>
+<BR><B><FONT COLOR="#000000">wsadata WSADATA &lt;></FONT></B>
+<BR><B><FONT COLOR="#000000">.....</FONT></B>
+<BR><B><FONT COLOR="#000000">.code</FONT></B>
+<BR><B><FONT COLOR="#000000">.......</FONT></B>
+<BR><B><FONT COLOR="#000000">invoke WSAStartup, 101h,addr wsadata</FONT></B>
+<BR><B><FONT COLOR="#000000">.if eax!=NULL</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; &lt;An error occured></FONT></B>
+<BR><B><FONT COLOR="#000000">.else</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; &lt;The initialization
+is successful. You may proceed with other winsock calls></FONT></B>
+<BR><B><FONT COLOR="#000000">.endif</FONT></B></UL>
+
+<HR WIDTH="100%">
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Socket Creation</FONT></FONT></B></CENTER>
+After the successful WSAStartup call, you can proceed to create the socket.
+<UL><B><FONT COLOR="#993366">socket PROTO </FONT><FONT COLOR="#3333FF">af</FONT><FONT COLOR="#993366">:DWORD,
+</FONT><FONT COLOR="#3333FF">type</FONT><FONT COLOR="#993366">:DWORD, </FONT><FONT COLOR="#3333FF">protocol</FONT><FONT COLOR="#993366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><B><FONT COLOR="#CC33CC">af</FONT></B><FONT COLOR="#000000"> == Address
+format which at the current time there is only one: PF_INET</FONT>
+<BR><B><FONT COLOR="#993366">type</FONT></B><FONT COLOR="#000000"> == type
+of the socket you want to create, stream or datagram one. If you want a
+stream socket, use SOCK_STREAM else use SOCK_DGRAM</FONT>
+<BR><B><FONT COLOR="#993366">protocol </FONT></B><FONT COLOR="#000000">==
+if the af param is AF_UNSPEC (unspecified), you must specify the protocol
+here. However, since we always use PF_INET, you can use 0.</FONT>
+
+<P><B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">If the call is unsuccessful, the return value
+is INVALID_SOCKET and you can call WSAGetLastError to retrieve the actual
+error code. If the call is successful, it returns the socket descriptor
+which you must use in subsequent winsock calls.</FONT>
+
+<P><B><FONT COLOR="#3333FF">Comment:</FONT></B>
+<BR><FONT COLOR="#000000">You must create at least one socket to be used
+as the communication device from your end. After successful call, you must
+save the returned socket descriptor for use with subsequent winsock function
+calls.</FONT>
+
+<P><B><FONT COLOR="#3333FF">Code Snippet:</FONT></B>
+<UL><B><FONT COLOR="#000000">.data?</FONT></B>
+<BR><B><FONT COLOR="#000000">sock dd ?</FONT></B>
+<BR><B><FONT COLOR="#000000">....</FONT></B>
+<BR><B><FONT COLOR="#000000">.code</FONT></B>
+<BR><B><FONT COLOR="#000000">....</FONT></B>
+<BR><B><FONT COLOR="#000000">invoke socket,AF_INET,SOCK_STREAM,0</FONT></B>&nbsp;&nbsp;&nbsp;&nbsp;
+; Create a stream socket for internet use
+<BR><B><FONT COLOR="#000000">.if eax!=INVALID_SOCKET</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; mov sock,eax</FONT></B>
+<BR><B><FONT COLOR="#000000">.else</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; invoke WSAGetLastError</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; ...</FONT></B>
+<BR><B><FONT COLOR="#000000">.endif</FONT></B></UL>
+
+<HR WIDTH="100%">
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Specifying Socket Options</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">After the socket is created, it defaults to blocking
+mode. If you want it to operate in non-blocking mode, you have to set that
+with </FONT><B><FONT COLOR="#993366">setsockopt</FONT></B><FONT COLOR="#000000">
+or </FONT><B><FONT COLOR="#993366">WSAAsyncSelect</FONT></B><FONT COLOR="#000000">.
+Normally, you should use WSAAsyncSelect to turn on non-blocking mode for
+the socket. So we'll demonstrate the use of </FONT><B><FONT COLOR="#993366">WSAAsyncSelect</FONT></B><FONT COLOR="#000000">
+here. </FONT><B><FONT COLOR="#993366">setsockopt</FONT></B><FONT COLOR="#000000">
+is not hard to use, you can figure it out yourself. </FONT><B><FONT COLOR="#993366">setsockopt</FONT></B><FONT COLOR="#000000">
+can alter many characteristics of a socket so you may want to look at it
+later.</FONT>
+<UL><B><FONT COLOR="#663366">WSAAsyncSelect PROTO </FONT><FONT COLOR="#3333FF">socket</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">hwnd</FONT><FONT COLOR="#663366">:DWORD, </FONT><FONT COLOR="#3333FF">msg</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">Event</FONT><FONT COLOR="#663366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><B><FONT COLOR="#006600">socket</FONT></B> == socket descriptor that
+is returned from <B><FONT COLOR="#993366">socket</FONT></B> call.
+<BR><B><FONT COLOR="#006600">hwnd </FONT></B>== handle to the window that
+will receive notification of winsock events.
+<BR><B><FONT COLOR="#006600">msg</FONT></B> == custom windows message that
+you create and want the winsock library to send to your window in case
+the events you're interested in occur.
+<BR><B><FONT COLOR="#006600">Event </FONT></B>== winsock events your application
+is interested in. You can specify one of the constant below or add them
+together if your application is interested in more than one winsock event.
+<UL>
+<UL>
+<LI>
+<B><FONT COLOR="#006600">FD_READ</FONT></B>&nbsp;&nbsp;&nbsp;&nbsp; Want
+to receive notification of readiness for reading</LI>
+
+<LI>
+<FONT COLOR="#006600"><B>FD_WRITE</B>&nbsp;</FONT>&nbsp;&nbsp;&nbsp; Want
+to receive notification of readiness for writing</LI>
+
+<LI>
+<B><FONT COLOR="#006600">FD_OOB&nbsp;</FONT></B>&nbsp;&nbsp;&nbsp; Want
+to receive notification of the arrival of out-of-band data</LI>
+
+<LI>
+<B><FONT COLOR="#006600">FD_ACCEPT</FONT></B>&nbsp;&nbsp;&nbsp;&nbsp; Want
+to receive notification of incoming connections</LI>
+
+<LI>
+<B><FONT COLOR="#006600">FD_CONNECT</FONT></B>&nbsp;&nbsp;&nbsp;&nbsp;
+Want to receive notification of completed connection</LI>
+
+<LI>
+<B><FONT COLOR="#006600">FD_CLOSE&nbsp;</FONT></B>&nbsp;&nbsp;&nbsp; Want
+to receive notification of socket closure</LI>
+</UL>
+Out-of-band data deserves some explanation here. Out-of-band data is the
+data that are sent without regard to the normal order of the general data.
+You can think of out-of-band data as an emergency notification as such
+it must be distinguished from the normal data. There are two ways to receive
+out-of-band data: in-line and separate channel. Normally, winsock library
+will put out-of-band data in a separate channel by default and will notify
+the application when out-of-band data arrive. However, some application
+may want to receive out-of-band data in the same channel as the normal
+data. In this case, that application must call <B><FONT COLOR="#993366">setsockopt
+</FONT></B>to modify SO_OOBINLINE option and call <B><FONT COLOR="#993366">ioctlsocket</FONT></B>
+to check if there are some out-of-band data in the socket.</UL>
+<B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR>If the call is successful, the return value is NULL. Otherwise it returns
+SOCKET_ERROR and you may call WSAGetLastError to retrieve the actual error
+code.
+
+<P><B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR>This function is the instrument of non-blocking paradigm. It lets an
+application specify which winsock events it's interested in and when the
+registered winsock events occur, the winsock library will send the specified
+message to the window. Contrast this to the blocking scenario in which
+you must poll for the winsock events. This function also changes the socket
+to non-blocking mode. I recommend that you use <B><FONT COLOR="#993366">WSAAsyncSelect</FONT></B>
+whenever applicable since it conforms to Windows paradigm.
+<BR>If you don't want the winsock library to send notifications to your
+window anymore, you must call <B><FONT COLOR="#993366">WSAAsyncSelect </FONT></B>with
+value 0 in lEvent parameter. However, beware that there may be winsock
+messages in the queue before you cancel winsock notification. You must
+be prepared to handle them. Normally you should extract them from the message
+queue by <B><FONT COLOR="#993366">PeekMessage</FONT></B> call with PM_REMOVE
+flag.
+<BR>When a winsock event that the application is interested occurs, the
+message specified by <B><FONT COLOR="#666600">msg </FONT></B>parameter
+will be sent to the window procedure of the window specified by <B><FONT COLOR="#006600">hwnd</FONT></B>
+parameter. With the message, wParam contains the socket descriptor, high
+word of lParam contains error code (if any) and the low word of lParam
+contains the event.
+
+<P><B><FONT COLOR="#3333FF">Code Snippet</FONT></B>
+<UL><B>.data?</B>
+<BR><B>hwnd dd ?&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+<FONT COLOR="#CC33CC">; handle of the window to receive the winsock message.</FONT></B>
+<BR><B>socket dd ?&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; socket descriptor</FONT></B>
+<BR><B>....</B>
+<BR><B>.const</B>
+<BR><B>WM_SOCKET equ WM_USER+100&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">
+; create a custom window message. You can use any name not</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;&nbsp;
+; limited to WM_SOCKET and you can use any number not</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;
+; limited to 100.</FONT></B>
+<BR><B>......</B>
+<BR><B>.code</B>
+<BR><B>...........</B>
+<BR><B>invoke WSAAsyncSelect, socket, hwnd,WM_SOCKET, FD_CONNECT+FD_READ+FD_CLOSE</B>
+<BR><B><FONT COLOR="#CC33CC">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+; Register interest in connect, read and close events.</FONT></B>
+<BR><B>.if eax==SOCKET_ERROR</B>
+<BR><B>&nbsp;&nbsp;&nbsp; &lt;put your error handling routine here></B>
+<BR><B>.else</B>
+<BR><B>&nbsp;&nbsp;&nbsp; ........</B>
+<BR><B>.endif</B>
+
+<P><B>WndProc PROC hWnd:DWORD, uMsg:DWORD, wParam:DWORD, lParam:DWORD</B>
+<BR><B>&nbsp;&nbsp;&nbsp; .......</B>
+<BR><B>&nbsp;&nbsp;&nbsp; .if uMsg==WM_SOCKET&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;&nbsp;
+; the message we specified in WSAAsyncSelect</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; mov eax,lParam</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .if ax==FD_CONNECT&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;&nbsp;
+; the low word of lParam contains the event code.</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+shr eax,16&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;&nbsp;
+; the error code (if any) is in the high word of lParam</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.if ax==NULL</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&lt;no error occurs so proceed></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.else</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&lt;an error occurs. Put your error handling routine here></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.endif</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .elseif&nbsp;&nbsp;&nbsp;
+ax==FD_READ</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+shr eax,16</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.if ax==NULL</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&lt;no error occurs so proceed></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.else</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&lt;an error occurs. Put your error handling routine here></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.endif</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .elseif&nbsp;&nbsp;&nbsp;
+ax==FD_CLOSE</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+shr eax,16</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.if ax==NULL</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&lt;no error occurs so proceed></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.else</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&lt;an error occurs. Put your error handling routine here></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.endif</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .endif</B>
+<BR><B>&nbsp;&nbsp;&nbsp; .else</B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ..........</B>
+<BR><B>&nbsp;&nbsp;&nbsp; .endif</B>
+<BR><B>WndProc ENDP</B></UL>
+
+<HR WIDTH="100%">
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Connection to a Remote Socket</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">After the socket is created, you have two choices:
+wait for an incoming connection or connect to a remote socket. If you want
+to wait for incoming connection, you must call </FONT><B><FONT COLOR="#993366">listen</FONT></B><FONT COLOR="#000000">
+to listen for an incoming connection and call </FONT><B><FONT COLOR="#993366">accept</FONT></B><FONT COLOR="#000000">
+to establish connection with the remote socket. If you want to connect
+to a remote socket, you must call </FONT><B><FONT COLOR="#993366">connect
+</FONT></B><FONT COLOR="#000000">which has the following syntax:</FONT>
+<UL><B><FONT COLOR="#663366">connect PROTO </FONT><FONT COLOR="#3333FF">socket</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">lpSockAddr_in</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">namelen</FONT><FONT COLOR="#663366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><B><FONT COLOR="#993366">socket</FONT></B><FONT COLOR="#000000"> ==
+socket descriptor of the local socket. You can pass the socket descriptor
+returned by </FONT><B><FONT COLOR="#993366">socket</FONT></B><FONT COLOR="#000000">
+call as this parameter.</FONT>
+<BR><B><FONT COLOR="#993366">lpSockAddr_in</FONT></B><FONT COLOR="#000000">
+== a pointer to a SOCKADDR_IN structure which is declared as follows:</FONT>
+<UL>
+<UL><B><FONT COLOR="#000000"><FONT SIZE=+1>sockaddr_in STRUCT</FONT></FONT></B>
+<BR><B><FONT COLOR="#000000"><FONT SIZE=+1>&nbsp; sin_family&nbsp; WORD&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+?</FONT></FONT></B>
+<BR><B><FONT COLOR="#000000"><FONT SIZE=+1>&nbsp; sin_port&nbsp; WORD&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+?</FONT></FONT></B>
+<BR><B><FONT COLOR="#000000"><FONT SIZE=+1>&nbsp; sin_addr&nbsp; DWORD&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+?</FONT></FONT></B>
+<BR><B><FONT COLOR="#000000"><FONT SIZE=+1>&nbsp; sin_zero&nbsp; BYTE 8
+dup (?)</FONT></FONT></B>
+<BR><B><FONT COLOR="#000000"><FONT SIZE=+1>sockaddr_in ENDS</FONT></FONT></B>
+
+<P><FONT COLOR="#000000">You must fill in this structure and pass its address
+to </FONT><B><FONT COLOR="#993366">connect</FONT></B><FONT COLOR="#000000">.</FONT>
+<BR>&nbsp;
+<LI>
+<B><FONT COLOR="#006600">sin_family</FONT></B><FONT COLOR="#000000"> is
+the same as af parameter in </FONT><B><FONT COLOR="#993366">socket</FONT></B><FONT COLOR="#000000">
+call. You must use AF_INET here.</FONT></LI>
+
+<LI>
+<FONT COLOR="#006600"><B>sin_port</B> </FONT><FONT COLOR="#000000">is the
+port that the socket will use to communicate with the remote socket. This
+value depends on the higher level protocol that you want to use. If you
+want to connect to the remote socket for HTTP, use port 80 (decimal). However,
+note that the port value </FONT><B><FONT COLOR="#CC0000">MUST </FONT></B><FONT COLOR="#000000">be
+in network byte order that is big Endian. So you cannot use the port value
+per se but you must call </FONT><B><FONT COLOR="#993366">htons</FONT></B><FONT COLOR="#000000">
+to convert the value to network byte order first. This is one of the most
+common error the newcomers to winsock programming encounter.</FONT></LI>
+
+<LI>
+<B><FONT COLOR="#006600">sin_addr</FONT></B><FONT COLOR="#000000"> is the
+IP address of the remote host. Again, you must convert the IP address to
+network byte order before using it.</FONT></LI>
+
+<LI>
+<B><FONT COLOR="#006600">sin_zero</FONT></B><FONT COLOR="#000000"> is reserved.
+Don't mess with it.</FONT></LI>
+</UL>
+</UL>
+<B><FONT COLOR="#993366">namelen</FONT></B><FONT COLOR="#000000"> == the
+size of SOCKADDR_IN structure</FONT>
+
+<P><B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR>Depend on the mode of the socket.
+<UL>
+<LI>
+<B><FONT COLOR="#666600">non-blocking mode</FONT></B>: it returns<B><FONT COLOR="#CC6600">
+SOCKET_ERROR</FONT></B> and you must call WSAGetLastError to retrieve the
+error code. If the error code is <B><FONT COLOR="#CC6600">WSAEWOULDBLOCK</FONT></B>
+,it means that the operation is in progress and cannot return immediately.
+The application will be informed of the result later by custom window message
+specified in <B><FONT COLOR="#993366">WSAAsyncSelect</FONT></B> call. In
+a nutshell, <B><FONT COLOR="#CC6600">WSAEWOULDBLOCK</FONT></B> is not an
+error.</LI>
+
+<LI>
+<B><FONT COLOR="#666600">blocking mode</FONT></B>: The return value indicates
+the success or failure of the call.</LI>
+</UL>
+<B><FONT COLOR="#3333FF">Code Snippet</FONT></B>
+<UL><B>&nbsp;.data</B>
+<BR><B>sin SOCKADDR_IN &lt;></B>
+<BR><B>IPAddress db "206.34.234.23",0</B>
+<BR><B>Port dd 80&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; We use port 80, HTTP port for demonstration purpose</FONT></B><B><FONT COLOR="#CC33CC"></FONT></B>
+
+<P><B>.data?</B>
+<BR><B>socket dd ?</B><B></B>
+
+<P><B>.code</B>
+<BR><B>........</B>
+<BR><B>mov sin.sin_family, AF_INET</B>
+<BR><B>invoke htons, Port&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; convert port number into network byte order first</FONT></B>
+<BR><B>mov sin.sin_port,ax&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; note that this member is a word-size param.</FONT></B>
+<BR><B>invoke inet_addr, addr IPAddress&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;
+; convert the IP address into network byte order</FONT></B>
+<BR><B>mov sin_addr,eax</B>
+<BR><B>invoke connect,socket,addr sin,sizeof sin</B>
+<BR><B>.if eax==SOCKET_ERROR&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">
+; assuming we use non-blocking mode, connect</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">
+; will always return SOCKET_ERROR</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp; invoke WSAGetLastError&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; retrieve the actual error code</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp; .if eax!=WSAEWOULDBLOCK&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;
+; if it's not WSAEWOULDBLOCK</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;put your error handling
+code here>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;
+; it means a true error occurred</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp; .endif</B>
+<BR><B>.endif</B></UL>
+If you only got URL string such as "http://members.xoom.com/Iczel", you
+must parse the string for the host name, in this case "members.xoom.com".
+And pass the address of the host name as a parameter to <B><FONT COLOR="#993366">gethostbyname</FONT></B>
+function which has the following syntax:
+<UL><B><FONT COLOR="#663366">gethostbyname PROTO </FONT><FONT COLOR="#3333FF">lphostname</FONT><FONT COLOR="#663366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><B><FONT COLOR="#666600">lphostname</FONT></B><FONT COLOR="#000000">
+== pointer to the host name string.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">If successful, it returns a pointer to </FONT><B><FONT COLOR="#666600">hostent</FONT></B><FONT COLOR="#000000">
+structure which is allocated by Windows sockets implementation. If the
+call fails, it returns NULL and you may call </FONT><B><FONT COLOR="#993366">WSAGetLastError</FONT></B><FONT COLOR="#000000">
+to retrieve the error code.</FONT>
+<UL><B><FONT COLOR="#000000">hostentStru STRUCT</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp; h_name&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+DWORD&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ?</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp; h_alias&nbsp;&nbsp;&nbsp;&nbsp; DWORD&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+?</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp; h_addr&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+WORD&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ?</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp; h_len&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+WORD&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ?</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp; h_list&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+DWORD&nbsp;&nbsp;&nbsp; ?</FONT></B>
+<BR><B><FONT COLOR="#000000">hostentStru ENDS</FONT></B></UL>
+<FONT COLOR="#000000">Note that in windows.inc supplied by </FONT><B><FONT COLOR="#666600">hutch</FONT></B><FONT COLOR="#000000">,
+hostent structure is named hostentStru.</FONT>
+<UL><B><FONT COLOR="#666600">h_name</FONT></B><FONT COLOR="#000000"> Official
+name of the host (PC).</FONT>
+<BR><B><FONT COLOR="#666600">h_alias</FONT></B><FONT COLOR="#000000"> A
+NULL-terminated array of alternate names.</FONT>
+<BR><B><FONT COLOR="#666600">h_addr&nbsp;</FONT></B><FONT COLOR="#000000">
+The type of address being returned; for Windows Sockets this is always
+PF_INET.</FONT>
+<BR><B><FONT COLOR="#666600">h_len</FONT></B><FONT COLOR="#000000">&nbsp;
+The length, in bytes, of each address; for PF_INET, this is always 4.</FONT>
+<BR><B><FONT COLOR="#666600">h_list&nbsp;</FONT></B><FONT COLOR="#000000">
+Pointer to a pointer that points to the list of ip addresses. In summary,
+h_list is a double pointer indirection. Addresses are returned in network
+byte order so you can use them immediately.</FONT></UL>
+<B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR><FONT COLOR="#000000">This function is used to retrieve the IP address(es)
+of the host specified as a string. Notice that what you want mostly is
+in h_list member.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Code Snippet</FONT></B>
+<BR><B>&nbsp;.data</B>
+<BR><B>sin SOCKADDR_IN &lt;></B>
+<BR><B>hostname db "members.xoom.com",0</B>
+<BR><B>Port dd 80&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; We use port 80, HTTP port for demonstration purpose</FONT></B><B><FONT COLOR="#CC33CC"></FONT></B>
+
+<P><B>.data?</B>
+<BR><B>socket dd ?</B><B></B>
+
+<P><B>.code</B>
+<BR><B>........</B>
+<BR><B>mov sin.sin_family, AF_INET</B>
+<BR><B>invoke htons, Port&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; convert port number into network byte order first</FONT></B>
+<BR><B>mov sin.sin_port,ax&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; note that this member is a word-size param.</FONT></B>
+<BR><B>invoke gethostbyname, addr hostname</B>
+<BR><B>mov eax,[eax+12]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;&nbsp;
+; move the value of h_list member into eax</FONT></B>
+<BR><B>mov eax,[eax]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;&nbsp;
+; copy the pointer to the actual IP address into eax</FONT></B>
+<BR><B>mov eax,[eax]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;
+; copy IP address into eax</FONT></B>
+<BR><B>mov sin.sin_addr,eax</B>
+<BR><B>invoke connect,socket,addr sin,sizeof sin</B>
+<BR><B>.if eax==SOCKET_ERROR&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">
+; assuming we use non-blocking mode, connect</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">
+; will always return SOCKET_ERROR</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp; invoke WSAGetLastError&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; retrieve the actual error code</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp; .if eax!=WSAEWOULDBLOCK&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;
+; if it's not WSAEWOULDBLOCK</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;put your error handling
+code here>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<FONT COLOR="#CC33CC">&nbsp;
+; it means a true error occurred</FONT></B>
+<BR><B>&nbsp;&nbsp;&nbsp; .endif</B>
+<BR><B>.endif</B><B></B>
+
+<P>
+<HR WIDTH="100%">
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Operations on the Socket</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">There are several operations you can perform on the
+socket such as</FONT> sending or receiving data. We'll examine both of
+them in detail.
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Sending Data to the Remote
+Socket</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">We use </FONT><B><FONT COLOR="#993366">send</FONT></B><FONT COLOR="#000000">
+to send data on a stream socket and </FONT><B><FONT COLOR="#993366">sendto</FONT></B><FONT COLOR="#000000">
+to send data on a datagram socket. I'll examine </FONT><B><FONT COLOR="#993366">send</FONT></B><FONT COLOR="#000000">
+here since many popular protocols such as HTTP and FTP use stream sockets.</FONT>
+<UL><B><FONT COLOR="#663366">send PROTO </FONT><FONT COLOR="#3333FF">socket</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">buffer</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">len</FONT><FONT COLOR="#663366">:DWORD, </FONT><FONT COLOR="#3333FF">flags</FONT><FONT COLOR="#663366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><B><FONT COLOR="#666600">socket</FONT></B><FONT COLOR="#000000"> ==
+socket descriptor</FONT>
+<BR><B><FONT COLOR="#666600">buffer</FONT></B><FONT COLOR="#000000"> ==
+address of the data that you want to send. The data need not be NULL-terminated
+since its size is specified in </FONT><B><FONT COLOR="#666600">len</FONT></B><FONT COLOR="#000000">
+parameter.</FONT>
+<BR><B><FONT COLOR="#666600">len</FONT></B><FONT COLOR="#000000"> == the
+size of data to send</FONT>
+<BR><B><FONT COLOR="#666600">flags</FONT></B><FONT COLOR="#000000"> ==
+flags specifying the behavior of the function. There are two flags you
+can use:</FONT>
+<UL><B><FONT COLOR="#CC6600">MSG_DONTROUTE</FONT></B><FONT COLOR="#000000">
+: specifies that the data should not be subject to routing. Notice the
+word "should". Some windows socket implementation may ignore this flag.</FONT>
+<BR><B><FONT COLOR="#CC6600">MSG_OOB</FONT></B><FONT COLOR="#000000"> :
+specifies that the data is out-of-band data.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><FONT COLOR="#000000">Normally we don't use any of these two flags,
+</FONT><B><FONT COLOR="#666600">flags</FONT></B><FONT COLOR="#000000">
+parameter should be 0 in this case.</FONT></UL>
+<B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">If the call is unsuccessful, the value </FONT><B><FONT COLOR="#CC6600">SOCKET_ERROR</FONT></B><FONT COLOR="#000000">
+is returned in eax. If it's successful, the actual number of bytes sent
+is returned in eax. Note that this number may not be equal to </FONT><B><FONT COLOR="#CC6600">len</FONT></B><FONT COLOR="#000000">
+parameter.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR><FONT COLOR="#000000">This function sends data to the connected remote
+socket. It neither cares nor knows about the data it sends.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Code Snippet</FONT></B>
+<UL><B><FONT COLOR="#000000">.data?</FONT></B>
+<BR><B><FONT COLOR="#000000">buffer db 100 dup(?)</FONT></B>
+<BR><B><FONT COLOR="#000000">....</FONT></B>
+<BR><B><FONT COLOR="#000000">.code</FONT></B>
+<BR><B><FONT COLOR="#000000">.....</FONT></B>
+<BR><B><FONT COLOR="#000000">invoke send, socket, buffer, 100, 0</FONT></B>
+<BR><B><FONT COLOR="#000000">.if eax==SOCKET_ERROR</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; &lt;put your error handling
+code here></FONT></B>
+<BR><B><FONT COLOR="#000000">.else</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; .....</FONT></B>
+<BR><B><FONT COLOR="#000000">.endif</FONT></B></UL>
+
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Reading Data from the Socket</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">There are two variants of the winsock call to read
+data from the socket: </FONT><B><FONT COLOR="#666600">recv</FONT></B><FONT COLOR="#000000">
+and </FONT><B><FONT COLOR="#666600">recvfrom</FONT></B><FONT COLOR="#000000">.
+</FONT><B><FONT COLOR="#666600">recv</FONT></B><FONT COLOR="#000000"> is
+for use with a stream socket while</FONT><B><FONT COLOR="#666600"> recvfrom
+</FONT></B><FONT COLOR="#000000">is for a datagram socket.</FONT>
+<UL><B><FONT COLOR="#663366">recv PROTO </FONT><FONT COLOR="#3333FF">socket</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">buffer</FONT><FONT COLOR="#663366">:DWORD,</FONT><FONT COLOR="#3333FF">
+len</FONT><FONT COLOR="#663366">:DWORD, </FONT><FONT COLOR="#3333FF">flags</FONT><FONT COLOR="#663366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><B><FONT COLOR="#666600">socket</FONT></B><FONT COLOR="#000000"> ==
+socket descriptor</FONT>
+<BR><B><FONT COLOR="#666600">buffer</FONT></B><FONT COLOR="#000000"> ==
+address of the memory block to store the incoming data.</FONT>
+<BR><B><FONT COLOR="#666600">len</FONT></B><FONT COLOR="#000000"> == the
+size of the memory block</FONT>
+<BR><B><FONT COLOR="#666600">flags</FONT></B><FONT COLOR="#000000"> ==
+flags specifying the behavior of the function. There are two flags you
+can use:</FONT>
+<UL><B><FONT COLOR="#CC6600">MSG_PEEK</FONT></B><FONT COLOR="#000000">
+Peek at the incoming data.&nbsp; The data is copied into the buffer but
+is not removed from the input queue.</FONT>
+<BR><B><FONT COLOR="#CC6600">MSG_OOB</FONT></B><FONT COLOR="#000000"> Process
+out-of-band data. This flag is usually used when FD_OOB notification is
+received.</FONT></UL>
+<B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">If the call is successful, it returns the number
+of bytes read from the socket. If it is unsuccessful, the value </FONT><B><FONT COLOR="#CC6600">SOCKET_ERROR</FONT></B><FONT COLOR="#000000">
+is returned. If the return value is 0, the remote socket has been closed.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR><FONT COLOR="#000000">This function reads the data from the socket
+and stores them in the specified buffer.A question arises: how do you know
+how many bytes are available for read from the socket? The answer is the
+function</FONT><B><FONT COLOR="#666600"> ioctlsocket</FONT></B><FONT COLOR="#000000">.
+It has the following syntax:</FONT>
+<UL><B><FONT COLOR="#663366">ioctlsocket PROTO </FONT><FONT COLOR="#3333FF">socket</FONT><FONT COLOR="#663366">:DWORD,
+</FONT><FONT COLOR="#3333FF">cmd</FONT><FONT COLOR="#663366">:DWROD, </FONT><FONT COLOR="#3333FF">lpArgument</FONT><FONT COLOR="#663366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameters</FONT></B>
+<BR><B><FONT COLOR="#666600">socket</FONT></B><FONT COLOR="#000000"> ==
+socket descriptor</FONT>
+<BR><B><FONT COLOR="#666600">cmd </FONT></B><FONT COLOR="#000000">== the
+command to perform on socket. There are three commands: </FONT><B><FONT COLOR="#CC6600">FIONBIO</FONT></B><FONT COLOR="#000000">,
+</FONT><B><FONT COLOR="#CC6600">FIONREAD</FONT></B><FONT COLOR="#000000">,
+and </FONT><B><FONT COLOR="#CC6600">SIOCATMARK</FONT></B><FONT COLOR="#000000">.
+Since we want to get the size of data available in the socket, we will
+focus on </FONT><B><FONT COLOR="#CC6600">FIONREAD</FONT></B><FONT COLOR="#000000">.
+</FONT><B><FONT COLOR="#CC6600">FIONREAD</FONT></B><FONT COLOR="#000000">
+command determines the amount of data which can be read from the socket.
+The amount of data is stored at the location pointed to by </FONT><B><FONT COLOR="#666600">lpArgument</FONT></B><FONT COLOR="#000000">.</FONT>
+<BR><B><FONT COLOR="#666600">lpArgument </FONT></B><FONT COLOR="#000000">==
+address of an additional parameter for cmd.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">If successful, the return value in eax is NULL.
+Otherwise the value </FONT><B><FONT COLOR="#CC6600">SOCKET_ERROR</FONT></B><FONT COLOR="#000000">
+is returned and you may call </FONT><B><FONT COLOR="#666600">WSAGetLastError</FONT></B><FONT COLOR="#000000">
+to retrieve the error code.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR><FONT COLOR="#000000">This function is used to control the mode of
+a socket. With FIONBIO command, it can switch the socket into blocking
+or non-blocking mode. With FIONREAD command, it returns the amount of data
+available in the socket. With SIOCATMARK command, it checks whether or
+not all out-of-band data has been read.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Code Snippet</FONT></B>
+<UL><B><FONT COLOR="#000000">.data?</FONT></B>
+<BR><B><FONT COLOR="#000000">socket dd ?</FONT></B>
+<BR><B><FONT COLOR="#000000">hMemory dd ?&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</FONT><FONT COLOR="#CC33CC">&nbsp;
+; handle to memory block</FONT></B>
+<BR><B><FONT COLOR="#000000">buffer dd ?&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</FONT><FONT COLOR="#CC33CC">&nbsp;&nbsp;
+; address of the memory block</FONT></B>
+<BR><B><FONT COLOR="#000000">available_data dd ?&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</FONT><FONT COLOR="#CC33CC">
+; the amount of data available from the socket</FONT></B>
+<BR><B><FONT COLOR="#000000">actual_data_read dd ?&nbsp;&nbsp;&nbsp;</FONT><FONT COLOR="#CC33CC">
+; the actual amount of data read from the socket</FONT></B>
+<BR><B><FONT COLOR="#000000">.....</FONT></B>
+<BR><B><FONT COLOR="#000000">.code</FONT></B>
+<BR><B><FONT COLOR="#000000">.....</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; invoke ioctlsocket, socket,
+FIONREAD, addr available_data</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; .if eax==NULL</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+invoke GlobalAlloc, GHND, available_data</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+mov hMemory,eax</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+invoke GlobalLock, eax</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+mov buffer,eax</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+invoke recv, socket, buffer, available_data, 0</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+mov actual_data_read, eax</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+.....</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&lt;use the data in buffer></FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+....</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+invoke GlobalUnlock, buffer</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+invoke GlobalFree, hMemory</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; .endif</FONT></B></UL>
+
+<HR WIDTH="100%">
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Closing the Socket</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">After you are finished with using the socket, you
+should close it by calling </FONT><B><FONT COLOR="#666600">closesocket</FONT></B><FONT COLOR="#000000">.</FONT>
+<UL><B><FONT COLOR="#663366">closesocket PROTO </FONT><FONT COLOR="#3333FF">socket</FONT><FONT COLOR="#663366">:DWORD</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameter</FONT></B>
+<BR><B><FONT COLOR="#666600">socket </FONT></B><FONT COLOR="#000000">==
+socket descriptor</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">If successful, it returns NULL. Otherwise </FONT><B><FONT COLOR="#CC6600">SOCKET_ERROR</FONT></B><FONT COLOR="#000000">
+is returned and you may call </FONT><B><FONT COLOR="#666600">WSAGetLastError</FONT></B><FONT COLOR="#000000">
+to retrieve the error code.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR><FONT COLOR="#000000">This function closes a socket. Every resource
+of the socket will be released.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Code Snippet</FONT></B>
+<UL><B><FONT COLOR="#000000">.data?</FONT></B>
+<BR><B><FONT COLOR="#000000">socket dd ?</FONT></B>
+<BR><B><FONT COLOR="#000000">....</FONT></B>
+<BR><B><FONT COLOR="#000000">.code</FONT></B>
+<BR><B><FONT COLOR="#000000">....</FONT></B>
+<BR><B><FONT COLOR="#000000">invoke closesocket, socket</FONT></B>
+<BR><B><FONT COLOR="#000000">.if eax==SOCKET_ERROR</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; &lt;put your error handling
+code here></FONT></B>
+<BR><B><FONT COLOR="#000000">.else</FONT></B>
+<BR><B><FONT COLOR="#000000">endif</FONT></B></UL>
+
+<HR WIDTH="100%">
+<CENTER><B><FONT COLOR="#006600"><FONT SIZE=+1>Release Winsock Library</FONT></FONT></B></CENTER>
+<FONT COLOR="#000000">When the application doesn't need to use winsock
+library anymore, it calls </FONT><B><FONT COLOR="#666600">WSACleanup</FONT></B><FONT COLOR="#000000">.</FONT>
+<UL><B><FONT COLOR="#663366">WSACleanup PROTO</FONT></B></UL>
+<B><FONT COLOR="#3333FF">Parameter</FONT></B>
+<BR><FONT COLOR="#000000">This function takes no parameter.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Return Value</FONT></B>
+<BR><FONT COLOR="#000000">If successful, it returns NULL. Otherwise it
+returns </FONT><B><FONT COLOR="#CC6600">SOCKET_ERROR</FONT></B><FONT COLOR="#000000">.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Comment</FONT></B>
+<BR><FONT COLOR="#000000">There must be matching number of </FONT><B><FONT COLOR="#666600">WSAStartup</FONT></B><FONT COLOR="#000000">
+and </FONT><B><FONT COLOR="#666600">WSACleanup</FONT></B><FONT COLOR="#000000">
+calls. Say, if you call WSAStartup three times, you must also call WSACleanup
+three times as well else the winsock library will not be able to free any
+unused resource. This is the last function that you call when you're through
+with the winsock library.</FONT><FONT COLOR="#000000"></FONT>
+
+<P><B><FONT COLOR="#3333FF">Code Snippet</FONT></B>
+<UL><B><FONT COLOR="#000000">.code</FONT></B>
+<BR><B><FONT COLOR="#000000">.....</FONT></B>
+<BR><B><FONT COLOR="#000000">invoke WSACleanup</FONT></B>
+<BR><B><FONT COLOR="#000000">.if eax==SOCKET_ERROR</FONT></B>
+<BR><B><FONT COLOR="#000000">&nbsp;&nbsp;&nbsp; &lt;put your error handling
+code here></FONT></B>
+<BR><B><FONT COLOR="#000000">.else</FONT></B>
+<BR><B><FONT COLOR="#000000">.endif</FONT></B></UL>
+
+<HR WIDTH="100%">
+<CENTER>
+  <B>[<A HREF="winsock.html">Iczelion's Winsock Section</A>][<A HREF="http://www.programminghorizon.com/win32assembly/">Iczelion's 
+  Win32 Assembly Homepage</A>]</B>
+</CENTER>
+
+</BODY>
+</HTML>

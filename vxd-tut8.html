@@ -1,0 +1,258 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="Author" content="Iczelion">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win98; I) [Netscape]">
+   <meta http-equiv="Pragma" content="no-cache">
+   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+   <title>Client Register Structure</title>
+</head>
+<body text="#FFFFFF" bgcolor="#000080" link="#FFFF00" vlink="#8080FF" alink="#FF00FF">
+
+<center>
+<h1>
+<font face="Tahoma"><font color="#FFFF99">Client Register Structure</font></font></h1></center>
+<font face="Tahoma"><font size=-1>We will examine another important structure
+in this tutorial, namely the client register structure. <a href="files/vxdbeep.zip">Download
+the example</a>.</font></font>
+<h3>
+<font face="Tahoma"><font color="#FF99FF">Some theory</font></font></h3>
+<font face="Tahoma"><font size=-1>VxDs are very different from normal win32/win16/DOS
+applications. VxDs are, most of the time, dormant while other normal apps
+do their businesses. They act like supervisors which look over other ring-3
+apps and correct them when they did something wrong. The typical situation
+is as follows:</font></font>
+<ol>
+<li>
+<font face="Tahoma"><font size=-1>An interrupt occurs</font></font></li>
+
+<li>
+<font face="Tahoma"><font size=-1>The VMM gains control</font></font></li>
+
+<li>
+<font face="Tahoma"><font size=-1>The VMM saves the values of the registers</font></font></li>
+
+<li>
+<font face="Tahoma"><font size=-1>The VMM services the interrupt or calls
+other VxDs to do the job</font></font></li>
+
+<li>
+<font face="Tahoma"><font size=-1>The VMM returns control to the interrupted
+program.</font></font></li>
+</ol>
+<font face="Tahoma"><font size=-1>The interesting thing about the above
+process is that, the only way VMM can affect the interrupted app is by
+modifying the saved register image. For example, if the VMM deems the interrupted
+program should resume at a different address, it can alter the value of
+CS:IP in the saved register image and then when the program is redispatched,
+it will resume execution at the new CS:IP.</font></font>
+<br><font face="Tahoma"><font size=-1>The VMM saves the values of the registers
+at the interrupted point in the <b><font color="#FFFF99">client register
+structure</font></b>.</font></font>
+<blockquote><b><tt>Client_Reg_Struc STRUC</tt></b>
+<blockquote><b><tt>Client_EDI DD ?</tt></b>
+<br><b><tt>Client_ESI DD ?</tt></b>
+<br><b><tt>Client_EBP DD ?</tt></b>
+<br><b><tt>Client_res0 DD ?</tt></b>
+<br><b><tt>Client_EBX DD ?</tt></b>
+<br><b><tt>Client_EDX DD ?</tt></b>
+<br><b><tt>Client_ECX DD ?</tt></b>
+<br><b><tt>Client_EAX DD ?</tt></b>
+<br><b><tt>Client_Error DD ?</tt></b>
+<br><b><tt>Client_EIP DD ?</tt></b>
+<br><b><tt>Client_CS DW ?</tt></b>
+<br><b><tt>Client_res1 DW ?</tt></b>
+<br><b><tt>Client_EFlags DD ?</tt></b>
+<br><b><tt>Client_ESP DD ?</tt></b>
+<br><b><tt>Client_SS DW ?</tt></b>
+<br><b><tt>Client_res2 DW ?</tt></b>
+<br><b><tt>Client_ES DW ?</tt></b>
+<br><b><tt>Client_res3 DW ?</tt></b>
+<br><b><tt>Client_DS DW ?</tt></b>
+<br><b><tt>Client_res4 DW ?</tt></b>
+<br><b><tt>Client_FS DW ?</tt></b>
+<br><b><tt>Client_res5 DW ?</tt></b>
+<br><b><tt>Client_GS DW ?</tt></b>
+<br><b><tt>Client_res6 DW ?</tt></b>
+<br><b><tt>Client_Alt_EIP DD ?</tt></b>
+<br><b><tt>Client_Alt_CS DW ?</tt></b>
+<br><b><tt>Client_res7 DW ?</tt></b>
+<br><b><tt>Client_Alt_EFlags DD ?</tt></b>
+<br><b><tt>Client_Alt_ESP DD ?</tt></b>
+<br><b><tt>Client_Alt_SS DW ?</tt></b>
+<br><b><tt>Client_res8 DW ?</tt></b>
+<br><b><tt>Client_Alt_ES DW ?</tt></b>
+<br><b><tt>Client_res9 DW ?</tt></b>
+<br><b><tt>Client_Alt_DS DW ?</tt></b>
+<br><b><tt>Client_res10 DW ?</tt></b>
+<br><b><tt>Client_Alt_FS DW ?</tt></b>
+<br><b><tt>Client_res11 DW ?</tt></b>
+<br><b><tt>Client_Alt_GS DW ?</tt></b>
+<br><b><tt>Client_res12 DW ?</tt></b></blockquote>
+<b><tt>Client_Reg_Struc ENDS</tt></b></blockquote>
+<font face="Tahoma"><font color="#FFFFFF"><font size=-1>You can see that
+there are two sets of members in this structure: Client_xxx and Client_Alt_xxx.
+This requires a little explanation. In a given VM, there can be two threads
+of execution: V86 and protected-mode. If an interrupt occurs when a V86
+program is active, the Client_xxx will contain the images of the registers
+of the V86 program, the Client_Alt_xxx will contain those of the PM program.
+Alternately, if an interrupt occurs when the PM program is active, the
+Client_xxx will contain the values of the PM program's registers while
+the Client_Alt_xxx will contain the values of the V86 program's registers.
+The Client_resX are reserved and not used.</font></font></font>
+<br><font face="Tahoma"><font size=-1><font color="#FFFFFF">You may have
+a question after examining the structure: what if I want to alter only
+a byte&nbsp; in a register, say al ? The above structure only describes
+word-and dword-sized registers. Have no fear. Take a look inside vmm.inc.
+There are additional two structures for just this purpose: </font><b><font color="#FFFF99">Client_Word_Reg_Struc
+</font></b><font color="#FFFFFF">and
+</font><b><font color="#FFFF99">Client_Byte_Reg_Struc</font></b><font color="#FFFFFF">.
+If you want to access word-or byte-sized registers, typecast the </font><b><font color="#FFFF99">Client_Reg_Struc</font></b><font color="#FFFFFF">
+into </font><b><font color="#FFFF99">Client_Word_Reg_Struc</font></b><font color="#FFFFFF">
+or </font><b><font color="#FFFF99">Client_Byte_Reg_Struc </font></b><font color="#FFFFFF">according
+to your need. You can also create a union that encompasses those three
+structures so you can refer to them without the typecast. For example,</font></font></font>
+<blockquote><tt><font color="#FFFFFF"><font size=-1>Client_Reg Union</font></font></tt>
+<br><tt><font color="#FFFFFF"><font size=-1>&nbsp;&nbsp;&nbsp; DwordReg
+Client_Reg_Struc &lt;></font></font></tt>
+<br><tt><font color="#FFFFFF"><font size=-1>&nbsp;&nbsp;&nbsp; WordReg&nbsp;
+Client_Word_Reg_Struc &lt;></font></font></tt>
+<br><tt><font color="#FFFFFF"><font size=-1>&nbsp;&nbsp;&nbsp; ByteReg&nbsp;
+Client_Byte_Reg_Struc &lt;></font></font></tt>
+<br><tt><font color="#FFFFFF"><font size=-1>Client_Reg Ends</font></font></tt></blockquote>
+
+<h4>
+<b><font face="Tahoma"><font color="#66FF99">The next question: How can
+we obtain the pointer to the client register structure?</font></font></b></h4>
+<font face="Tahoma"><font size=-1><font color="#FFFFFF">It's actually easy:
+most of the time, the VMM puts the address of the client register structure
+in </font><b><font color="#FFFF99">ebp</font></b><font color="#FFFFFF">
+when it calls our VxD. The client register structure in this case is the
+current VM's. Alternatively, you can obtain this pointer from the VM handle.
+Remember that a VM handle is actually the linear address of the </font><b><font color="#FFFF99">VM
+control block</font></b><font color="#FFFFFF">.</font></font></font>
+<blockquote><b><tt><font color="#FFFFFF">cb_s STRUC</font></tt></b>
+<br><b><tt><font color="#FFFFFF">CB_VM_Status DD ?</font></tt></b>
+<br><b><tt><font color="#FFFFFF">CB_High_Linear DD ?</font></tt></b>
+<br><b><tt><font color="#FFFFFF">CB_Client_Pointer DD ?</font></tt></b>
+<br><b><tt><font color="#FFFFFF">CB_VMID DD ?</font></tt></b>
+<br><b><tt><font color="#FFFFFF">CB_Signature DD ?</font></tt></b>
+<br><b><tt><font color="#FFFFFF">cb_s ENDS</font></tt></b></blockquote>
+<font face="Tahoma"><font size=-1><b><font color="#FFFF99">CB_Client_Pointer</font></b><font color="#FFFFFF">
+contains the pointer to the </font><b><font color="#FFFF99">client register
+structure </font></b><font color="#FFFFFF">of that VM. For example, you
+can obtain the pointer to the client register structure of the current
+VM by the following code:</font></font></font>
+<blockquote><b><tt><font color="#FFFFFF">VMMCall Get_Cur_VM_Handle&nbsp;&nbsp;
+; return the current VM handle in ebx</font></tt></b>
+<br><b><tt><font color="#FFFFFF">assume ebx:ptr cb_s</font></tt></b>
+<br><b><tt><font color="#FFFFFF">mov ebp,[ebx+CB_Client_Pointer] ; pointer
+to client reg struct</font></tt></b></blockquote>
+<font face="Tahoma"><font color="#FFFFFF"><font size=-1>Now that we understand
+the client register structure, we can proceed to using it. We will use
+the client register structure to pass values in registers to an MS-DOS
+interrupt, namely, int 21h, service 2h, Display Character service. This
+MS-DOS service takes the character to be displayed in <b>dl.</b> If we
+pass the bell character (07h) to this service, it will play the bell through
+the PC speaker.</font></font></font>
+<br><font face="Tahoma"><font size=-1><font color="#FFFFFF">Remember that
+int 21h is an MS-DOS service thus it's available under V86 mode, how can
+we call a V86 interrupt from a VxD? One way is to use </font><b><font color="#FFFF99">Exec_Int</font></b><font color="#FFFFFF">
+service. This VMM service takes the interrupt number to be called in </font><b><font color="#FFFF99">eax</font></b><font color="#FFFFFF">.
+It simulates the specified interrupt and resumes the execution of the VM.
+However, it must be called within a nested execution block. A nested execution
+block is bracketed by </font><b><font color="#FFFF99">Begin_Nest_V86_Exec</font></b><font color="#FFFFFF">
+(or </font><b><font color="#FFFF99">Begin_Nest_Exec</font></b><font color="#FFFFFF">)
+and </font><b><font color="#FFFF99">End_Nest_Exec</font></b><font color="#FFFFFF">.&nbsp;
+So if we want to call int 21h, service 2, we need to alter the Client_ah
+and Client_Dl of the </font><b><font color="#FFFF99">Client_Byte_Reg_Struc</font></b><font color="#FFFFFF">
+structure within the nested execution block and then store the value 21h
+into eax. When everything is ready, call </font><b><font color="#FFFF99">Exec_Int</font></b><font color="#FFFFFF">.</font></font></font>
+<h3>
+<font face="Tahoma"><font color="#FF99FF">The Example</font></font></h3>
+<font face="Tahoma"><font color="#FFFFFF"><font size=-1>The example is
+a dynamic VxD that issues int 21h service 2 to play the PC speaker.</font></font></font>
+<br>&nbsp;
+<blockquote><b><tt><font color="#FFFFFF">.386p</font></tt></b>
+<br><b><tt><font color="#FFFFFF">include \masm\include\vmm.inc</font></tt></b>
+<br><b><tt><font color="#FFFFFF">include \masm\include\vwin32.inc</font></tt></b>
+<br><b><tt><font color="#FFFFFF">include \masm\include\v86mmgr.inc</font></tt></b>
+<p><b><tt><font color="#FFFFFF">VxDName TEXTEQU &lt;VXDINT></font></tt></b>
+<br><b><tt><font color="#FFFFFF">ControlName TEXTEQU &lt;VXDINT_Control></font></tt></b>
+<br><b><tt><font color="#FFFFFF">VxDMajorVersion TEXTEQU &lt;1></font></tt></b>
+<br><b><tt><font color="#FFFFFF">VxDMinorVersion TEXTEQU &lt;0></font></tt></b>
+<p><b><tt><font color="#FFFFFF">VxD_STATIC_DATA_SEG</font></tt></b>
+<br><b><tt><font color="#FFFFFF">VxD_STATIC_DATA_ENDS</font></tt></b>
+<p><b><tt><font color="#FFFFFF">VXD_LOCKED_CODE_SEG</font></tt></b>
+<br><b><tt><font color="#FFFFFF">;----------------------------------------------------------------------------</font></tt></b>
+<br><b><tt><font color="#FFFFFF">; Remember: The name of the vxd MUST be
+uppercase else it won't work/unload</font></tt></b>
+<br><b><tt><font color="#FFFFFF">;----------------------------------------------------------------------------</font></tt></b>
+<br><b><tt><font color="#FFFFFF">DECLARE_VIRTUAL_DEVICE %VxDName,%VxDMajorVersion,%VxDMinorVersion,
+%ControlName,UNDEFINED_DEVICE_ID,UNDEFINED_INIT_ORDER</font></tt></b>
+<p><b><tt><font color="#FFFFFF">Begin_control_dispatch %VxDName</font></tt></b>
+<br><b><tt><font color="#FFFFFF">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+Control_Dispatch W32_DEVICEIOCONTROL, OnDeviceIoControl</font></tt></b>
+<br><b><tt><font color="#FFFFFF">End_control_dispatch %VxDName</font></tt></b>
+<p><b><tt><font color="#FFFFFF">VXD_LOCKED_CODE_ENDS</font></tt></b>
+<p><b><tt><font color="#FFFFFF">VXD_PAGEABLE_CODE_SEG</font></tt></b>
+<br><b><tt><font color="#FFFFFF">BeginProc OnDeviceIoControl</font></tt></b>
+<br><b><tt><font color="#FFFFFF">&nbsp;assume esi:ptr DIOCParams</font></tt></b>
+<br><b><tt><font color="#FFFFFF">&nbsp;.if [esi].dwIoControlCode==1</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; Push_Client_State</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; VMMCall Begin_Nest_V86_Exec</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; assume ebp:ptr Client_Byte_Reg_Struc</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; mov [ebp].Client_dl,7</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; mov [ebp].Client_ah,2</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; mov eax,21h</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; VMMCall Exec_Int</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; VMMCall End_Nest_Exec</font></tt></b>
+<br><b><tt><font color="#FFFF99">&nbsp; Pop_Client_State</font></tt></b>
+<br><b><tt><font color="#FFFFFF">EndI:</font></tt></b>
+<br><b><tt><font color="#FFFFFF">&nbsp;.endif</font></tt></b>
+<br><b><tt><font color="#FFFFFF">&nbsp;xor eax,eax</font></tt></b>
+<br><b><tt><font color="#FFFFFF">&nbsp;ret</font></tt></b>
+<br><b><tt><font color="#FFFFFF">EndProc OnDeviceIoControl</font></tt></b>
+<br><b><tt><font color="#FFFFFF">VXD_PAGEABLE_CODE_ENDS</font></tt></b>
+<p><b><tt><font color="#FFFFFF">end</font></tt></b></blockquote>
+
+<h3>
+<font face="Tahoma"><font color="#FF99FF">Analysis</font></font></h3>
+
+<blockquote><b><tt><font color="#FFFF99">Push_Client_State</font></tt></b></blockquote>
+<font face="Tahoma"><font size=-1><font color="#FFFFFF">There is not much
+to analyze. When the VxD receives DeviceIoControl message, ebp already
+points to the current VM's client register structure. We call </font><b><font color="#FFFF99">Push_Client_State</font></b><font color="#FFFFFF">
+macro to save the current state of the client registers on the stack. We
+later restore the client registers with </font><b><font color="#FFFF99">Pop_Client_State</font></b><font color="#FFFFFF">.</font></font></font>
+<blockquote><b><tt><font color="#FFFF99">VMMCall Begin_Nest_V86_Exec</font></tt></b></blockquote>
+<font face="Tahoma"><font size=-1><font color="#FFFFFF">Begin the nested
+execution block by calling </font><b><font color="#FFFF99">Begin_Nest_V86_Exec</font></b><font color="#FFFFFF">.</font></font></font>
+<blockquote><b><tt><font color="#FFFF99">assume ebp:ptr Client_Byte_Reg_Struc</font></tt></b>
+<br><b><tt><font color="#FFFF99">mov [ebp].Client_dl,7</font></tt></b>
+<br><b><tt><font color="#FFFF99">mov [ebp].Client_ah,2</font></tt></b></blockquote>
+<font face="Tahoma"><font size=-1><font color="#FFFFFF">Alter the images
+of </font><b><font color="#FFFF99">dl </font></b><font color="#FFFFFF">and</font><b><font color="#FFFF99">
+ah</font></b><font color="#FFFFFF"> registers in the client register structure.
+This altered values will be used by the interrupt.</font></font></font>
+<blockquote><b><tt><font color="#FFFF99">mov eax,21h</font></tt></b>
+<br><b><tt><font color="#FFFF99">VMMCall Exec_Int</font></tt></b></blockquote>
+<font face="Tahoma"><font size=-1><b><font color="#FFFF99">Exec_Int</font></b><font color="#FFFFFF">
+expects the interrupt number in eax. We want to issue int 21h. Then we
+call </font><b><font color="#FFFF99">Exec_Int </font></b><font color="#FFFFFF">to
+simulate the interrupt.</font></font></font>
+<blockquote><b><tt><font color="#FFFF99">VMMCall End_Nest_Exec</font></tt></b>
+<br><b><tt><font color="#FFFF99">Pop_Client_State</font></tt></b></blockquote>
+<font face="Tahoma"><font size=-1><font color="#FFFFFF">When </font><b><font color="#FFFF99">Exec_Int</font></b><font color="#FFFFFF">
+returns, we end the nested execution block and restore the saved values
+of the client registers from the stack.</font></font></font>
+<br><font face="Tahoma"><font color="#FFFFFF"><font size=-1>You'll hear
+your PC speaker plays the bell character.</font></font></font>
+<br>
+<hr WIDTH="100%">
+<center><b>[<a href="http://www.programminghorizon.com/win32assembly/">Iczelion's Win32 Assembly
+Homepage</a>]</b></center>
+
+</body>
+</html>

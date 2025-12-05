@@ -1,0 +1,323 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=windows-1254">
+<meta name="GENERATOR" content="Microsoft FrontPage 4.0">
+<meta name="ProgId" content="FrontPage.Editor.Document">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Win32 Tips/Techniques for MASM</title>
+</head>
+
+<body bgcolor="#FFFFFF" text="#00FFFF" link="#008000" vlink="#0000FF" background="bk236.gif">
+
+<table border="1" width="100%" height="19">
+  <tr>
+    <td width="50%" background="bk2.gif" height="13">
+      <p align="center"><a href="http://win32assembly.programminghorizon.com/"><img border="0" src="iczyy.gif" width="435" height="26" alt="Visit Iczelion's Win32 Assembly Homepage"></a></td>
+    <td width="50%" background="bk2.gif" height="13">
+
+<p align="center"><font face="Tahoma" color="#800000">&nbsp;<b>Updated at</b>: 14 Sep 2000<a name="start"></a></font></p>
+    </td>
+  </tr>
+</table>
+<p align="center"><b><font face="Tahoma" color="#800000">Win32 Tips/Techniques for MASM
+Part #1 by `Ates <i>(<a href="mailto:ates@anet.net.tr">ates@anet.net.tr</a>)</i></font></b></p>
+<hr>
+<b>
+<font face="Tahoma" color="#800000">
+Q1. <a href="#tq1"> How can i hide/show taskbar ?</a><br>
+Q2. <a href="#tq2"> How can i Disable/Enable/Show/Hide Start Button ?</a><br>
+Q3. <a href="#tq3"> How can i make a real Stay On Top window ?</a><br>
+Q4. <a href="#tq4"> How can i create a hotkey ? like CTRL + ALT  + A</a><br>
+Q5. <a href="#tq5"> How can i get Windows and System Directory ?</a><br>
+Q6. <a href="#tq6"> How can I open the Start-menu from my program ?</a><br>
+Q7. <a href="#tq7"> How can i close active program ?&nbsp;</a><br>
+Q8. <a href="#tq8"> How can i remove caption of my window ?</a><br>
+Q9. <a href="#tq9"> How can i understand if window is in taskbar/visible or not
+?</a><br>
+Q10. <a href="#tq10"> How can i hide a window ?</a><br>
+Q11. <a href="#tq11"> How can i make a window Windows foreground window ?</a><br>
+Q12. <a href="#tq12"> How can i restrict CTRL+ALT+DEL,ALT+TAB+CTRL+ESC keys ?</a><br>
+Q13. <a href="#tq13"> Is Windows taskbar's auto hide feature enabled ?</a><br>
+Q14. <a href="#tq14"> How can i open my default browser or mail program ?</a><br>
+Q15. <a href="#tq15"> How to bring up the network connections dialog using Win32 API ?</a>
+
+</font>
+
+</b>
+
+<hr>
+<p><font color="#800000" face="Tahoma"><b><font size="4"><a name="tq1"></a>-</font></b><font size="4"><b>
+How </b></font><b><font size="4"> can i hide/show taskbar ?</font></b></font>
+
+<p>
+<font face="Tahoma" color="#800000">
+shell db "Shell_TrayWnd",0 ; this is taskbar's ClassName<br>
+invoke FindWindow,addr shell,NULL ;&nbsp; Get handle first then hide it.&nbsp;<br>
+.if eax != 0<br>
+&nbsp;&nbsp;&nbsp; invoke ShowWindow,eax,SW_HIDE ; use SW_SHOW to show it again<br>
+.endif&nbsp;</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><font color="#800000" face="Tahoma"><font size="4"><b><a name="tq2"></a>- How can i Disable/Enable/Show/Hide Start Button ?</b><br>
+</font>
+<br>
+.data?<br>
+buffer db 127 dup(?)<br>
+<br>
+.data<br>
+shell db "Shell_TrayWnd",0<br>
+sbar  db "BUTTON",0<br>
+child dd ?<br>
+slen  dd ?<br>
+<br>.code</font><font color="#800000"><br>
+<font face="Tahoma">
+invoke FindWindow,addr shell,NULL ; Get TrayBar Handle<br>
+mov tray, eax<br>
+invoke GetWindow,tray, GW_CHILD ; Get Child of Tray Bar if exists<br>
+mov child, eax<br>
+.if child != 0<br>
+&nbsp;&nbsp;&nbsp; invoke GetClassName,child,offset buffer, sizeof buffer ; Get the classname of&nbsp;&nbsp;
+Child window<br>
+&nbsp;&nbsp;&nbsp; .if eax > 0<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke lstrlen, offset buffer ; get length of classname<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov slen,eax<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke CharUpperBuff,offset buffer,slen ; convert to uppercase<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke lstrcmp,addr buffer, addr sbar ; Compare classname with
+BUTTON&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .if eax == 0<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; invoke ShowWindow,child,SW_HIDE   ; Hide StartButton<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ; invoke ShowWindow,child,SW_SHOW ; Show StartButton<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ; invoke EnableWindow,child,FALSE ; Disable StartButton<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ; invoke EnableWindow,child,TRUE  ; Enable StartButton<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; .endif&nbsp;<br>
+&nbsp;&nbsp;&nbsp; .endif<br>
+.endif</font>
+
+</font>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><font face="Tahoma"><b><font size="4" color="#800000"><a name="tq3"></a>- How can i make a real Stay On Top window ?</font></b></font>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+invoke SetWindowPos,hWin, HWND_TOPMOST,NULL,NULL,NULL,NULL,SWP_NOACTIVATE or SWP_NOMOVE or SWP_NOSIZE</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><b><font color="#800000" size="4" face="Tahoma"><a name="tq4"></a>- How can i create a hotkey ? like CTRL + ALT + A</font></b>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+.data<br>
+  hmsg db "HotKey CTRL + ALT + A Works good!",0<br>
+  hcap db "Hotkey Example",0<br>
+<br>
+.code<br>
+.if uMsg == WM_CREATE<br>
+&nbsp;&nbsp;&nbsp; invoke RegisterHotKey,hWnd,065h,MOD_CONTROL or MOD_ALT, 041h ; CTRL + ALT + A (041h is 65 - 065h is 101)<br>
+<br>
+.elseif uMsg == WM_HOTKEY<br>
+&nbsp;&nbsp;&nbsp; invoke MessageBox,hWin,addr hmsg,addr hcap, MB_OK or MB_ICONINFORMATION<br>
+<br>
+.elseif uMsg == WM_DESTROY<br>
+&nbsp;&nbsp;&nbsp; invoke UnregisterHotKey,hWin,065h<br>
+&nbsp;&nbsp;&nbsp; invoke PostQuitMessage,NULL<br>
+&nbsp;&nbsp;&nbsp; return 0&nbsp;<br>
+.endif</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><b>
+<font color="#800000" size="4" face="Tahoma"><a name="tq5"></a>- How can i get Windows and System Directory ?</font></b>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+.data<br>
+buffer db 50 dup(?)<br>
+hCap db "WindowsDirectory",0<br>
+<br>
+.code<br>
+invoke GetWindowsDirectory, addr buffer, sizeof buffer ; Getting windows directory into buffer<br>
+; invoke GetSystemDirectory, addr buffer, sizeof buffer ; Getting system directory into buffer<br>
+invoke MessageBox,hWnd, addr buffer, addr hCap, MB_OK or MB_ICONINFORMATION</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><font color="#800000" size="4" face="Tahoma"><b><a name="tq6"></a>- How can I open the Start-menu from my program?</b></font>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+invoke SendMessage,hWnd,WM_SYSCOMMAND,SC_TASKLIST,NULL</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><b>
+<font color="#800000" size="4" face="Tahoma"><a name="tq7"></a>- How can i close active program ?&nbsp;</font></b>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+.data<br>
+fwin dd ?<br>
+<br>.code<br>
+invoke GetForegroundWindow<br>
+mov fwin,eax<br>
+invoke SendMessage, fwin, WM_CLOSE,NULL</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><b>
+<font color="#800000" size="4" face="Tahoma"><a name="tq8"></a>- How can i remove caption of my window ?</font></b>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+invoke GetWindowLong,hWnd,GWL_STYLE ; Get current window long<br>
+and eax,not WS_CAPTION ; remove WS_CAPTION<br>
+invoke SetWindowLong,hWnd,GWL_STYLE,eax ; Set it</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><b>
+<font color="#800000" size="4" face="Tahoma"><a name="tq9"></a>- How can i understand if window is in taskbar/visible or not ?</font></b>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+invoke IsWindowVisible,hWin<br>
+.if eax == TRUE<br>
+&nbsp;&nbsp;&nbsp; ; Window is visible here<br>
+.else<br>
+&nbsp;&nbsp;&nbsp; ; Window is invisible here<br>
+.endif</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a></p>
+<hr>
+<p><b>
+<font color="#800000" size="4" face="Tahoma"><a name="tq10"></a>- How can i hide a window ?</font></b>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+.data<br>
+mirc db "mIRC32",0<br>
+mhand dd ?<br>
+<br>
+.code<br>
+invoke FindWindow,addr mirc, NULL ; we are looking for mIRC32<br>
+mov mhand,eax&nbsp;<br>
+.if mhand != 0 ; got handle ?<br>
+&nbsp;&nbsp;&nbsp; invoke ShowWindow,mhand,SW_SHOW ; Shows window<br>
+&nbsp;&nbsp;&nbsp; ; invoke ShowWindow,mhand,SW_HIDE ; Hides window<br>
+.else<br>
+&nbsp;&nbsp;&nbsp; ; mIRC32 is not working...<br>
+.endif</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a></p>
+<hr>
+<p><b>
+<font color="#800000" size="4" face="Tahoma"><a name="tq11"></a>- How can i make a window Windows foreground window ?</font></b>
+</p>
+
+<p>
+<font face="Tahoma" color="#800000">
+invoke SetForegroundWindow, mhand</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a></p>
+<hr>
+<p><b>
+<font color="#800000" size="4" face="Tahoma"><a name="tq12"></a>- How can i restrict CTRL+ALT+DEL,ALT+TAB+CTRL+ESC keys ?</font></b>
+</p>
+
+<p> <font face="Tahoma" color="#800000"> invoke SystemParametersInfo,SPI_SCREENSAVERRUNNING,1,NULL,NULL&nbsp;<br>
+; Windows98 only 1 disables 0 enables</font>
+</p>
+
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<h2><b><font color="#800000" size="4" face="Tahoma"><a name="tq13"></a>- Is
+Windows taskbar's
+auto hide feature enabled ?</font></b></h2>
+<font face="Tahoma" color="#800000">
+.data<br>
+AppBar APPBARDATA {} ; {} means use defaults... Thanks to TTom<br>
+<br>.code<br>
+mov AppBar.cbSize, sizeof AppBar<br>
+invoke SHAppBarMessage, ABM_GETSTATE, addr AppBar ; ShellApi command<br>
+and eax, ABS_AUTOHIDE<br>
+.if eax == TRUE<br>
+&nbsp;&nbsp;&nbsp; ; Taskbar is hidden<br>
+.else<br>
+&nbsp;&nbsp;&nbsp; ; Taskbar is not hidden<br>
+.endif</font>
+<p><a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p><b><font color="#800000" size="4" face="Tahoma"><a name="tq14"></a>- How can i open my default browser or mail program ?</font></b></p>
+<p>
+<font face="Tahoma" color="#800000">.data<br>
+lpPage db "http://win32asm.cjb.net",0<br>
+lpMail db "ates@anet.net.tr",0<br>
+lpOperation db "open",0<br>
+<br>
+.code<br>
+invoke ShellExecute,hWin,addr lpOperation, addr lpPage, NULL, NULL, SW_SHOWNORMAL<br>
+invoke ShellExecute,hWin,addr lpOperation, addr lpMail, NULL, NULL, SW_SHOWNORMAL </font> </p>
+
+<p>
+<a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+ </p>
+
+<hr>
+<p><b><a name="tq15"><font face="Tahoma" size="4" color="#800000"></font></a><font face="Tahoma" size="4" color="#800000">-
+How to bring up the network connections dialog using Win32 API ?</font></b></p>
+<p><font color="#800000">include \MASM32\INCLUDE\mpr.inc<br>
+includelib \MASM32\LIB\mpr.lib<br>
+invoke WNetConnectionDialog,hWnd,RESOURCETYPE_DISK</font></p>
+<p>
+<a href="#start"><font size="1" face="Tahoma" color="#800000">&lt;TOP&gt;</font></a>
+</p>
+
+<hr>
+<p align="left">
+<font size="1" face="Tahoma" color="#800000">
+<i>
+Designed By <a href="mailto:ates@anet.net.tr"> Atilla Yurtseven</a> </i> </font> </p>
+</body>
+</html>

@@ -1,0 +1,430 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="Author" content="Iczelion">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win98; I) [Netscape]">
+   <meta http-equiv="Pragma" content="no-cache">
+   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+   <title>Virtual Device Driver Programming: Primer</title>
+</head>
+<body text="#FFFFFF" bgcolor="#000080" link="#FFFF00" vlink="#8080FF" alink="#FF00FF">
+
+<center>
+<h1>
+<font face="Arial,Helvetica"><font color="#FFFF99">VxD Programming: Primer</font></font></h1></center>
+<font face="Arial,Helvetica"><font size=-1>We know how to build a VxD which
+does nothing. In this tutorial, we will make it more productive by adding
+control message handlers.</font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#66FFFF"><font size=+0>VxD Initialization
+and Termination</font></font></font></h3>
+<font face="Arial,Helvetica"><font size=-1>There are two types of VxD:
+static and dynamic. Each type has different load method. They also receive
+different initialization and termination control messages.</font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>Static
+VxD:</font></font></font></h3>
+<font face="Arial,Helvetica"><font size=-1>VMM loads a static VxD when:</font></font>
+<ul>
+<li>
+<font face="Arial,Helvetica"><font size=-1>A real-mode resident programs
+issue int 2Fh, 1605h to load it</font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font size=-1>The VxD is specified in the
+registry under the key:</font></font></li>
+</ul>
+
+<ul>
+<ul><b><font face="Arial,Helvetica"><font size=-1><font color="#FFFF99">HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VxD\</font><font color="#66FF99">key</font><font color="#FFFF99">\StaticVxD=pathname</font></font></font></b></ul>
+</ul>
+
+<ul>
+<li>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">The VxD
+is specified in system.ini under </font><b><font color="#FFFF99">[386enh]</font></b><font color="#FFFFFF">
+section:</font></font></font></li>
+
+<ul>&nbsp;
+<br><b><font face="Arial,Helvetica"><font color="#FFFF99"><font size=-1>device=pathname</font></font></font></b></ul>
+</ul>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>During
+development period, I suggest you load the VxD from system.ini because
+if something goes wrong with your VxD to the extent that Windows cannot
+start, you can edit system.ini from DOS. You can't do that with the registry
+loading method.</font></font></font>
+<br><font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>When
+the VMM loads your static VxD, your VxD will receive three system control
+messages in the following order:</font></font></font>
+<ul>
+<li>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">Sys_Critical_Init</font></b><font color="#FFFFFF">&nbsp;
+VMM sends this control message after switching into protected mode but
+before enabling interrupts. Most VxDs don't need to handle this message
+except when:</font></font></font></li>
+
+<ul>
+<li>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Your VxD
+hooks some interrupts that will be called later by other VxDs or protected
+mode programs. Since the interrupts are disabled when you process this
+control message, you can be sure that the interrupts you're hooking won't
+be called during the time you're hooking them.</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">Your VxD
+provides some VxD services that will be called during initialization by
+other VxDs. For example, some VxD that loads after your VxD may need to
+call one of your VxD's services during </font><b><font color="#FFFF99">Device_Init</font></b><font color="#FFFFFF">
+control message processing. Since </font><b><font color="#FFFF99">Sys_Critical_Init
+</font></b><font color="#FFFFFF">message is sent before </font><b><font color="#FFFF99">Device_Init</font></b><font color="#FFFFFF">
+message, you must initialize your services during </font><b><font color="#FFFF99">Sys_Critical_Init</font></b><font color="#FFFFFF">
+message.</font></font></font></li>
+</ul>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>If you
+process this message, you should do your initialization as quickly as possible
+to prevent hardware interrupt losses due to excessive latency. (Remember:
+the interrupts are disabled)</font></font></font>
+<li>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">Device_Init
+</font></b><font color="#FFFFFF">VMM
+sends this control message after the interrupts are enabled. Most VxDs
+perform initialization in response to this message. Because the interrupts
+are enabled, time-consuming operations can be done without the fear of
+losing hardware interrupts. You should do your initialization here (if
+needed).</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">Init_Complete</font></b><font color="#FFFFFF">
+After all VxDs processed </font><b><font color="#FFFF99">Device_Init </font></b><font color="#FFFFFF">message
+but before the VMM releases all initialization segments (ICODE and RCODE
+segment classes), the VMM sends this control message. Few VxDs need to
+process this message.</font></font></font></li>
+</ul>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Your VxD
+<b>must</b> clear the carry flag if the initialization is successful else
+you must set the carry flag in case of error before returning. You don't
+have to process any of the three initialization messages if your VxD doesn't
+need any initialization.</font></font></font>
+<br><font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>When
+it's time to terminate the static VxD, the VMM sends the following control
+messages:</font></font></font>
+<ul>
+<li>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">System_Exit2</font></b><font color="#FFFFFF">&nbsp;
+When your VxD receives this message, Windows 95 is about to shut down.
+All other VMs except the system VM are already destroyed. However the CPU
+is still in protected mode and it's still safe to execute real-mode code
+in the system VM. Kernel32.dll was already unloaded by this time.</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">Sys_Critical_Exit2</font></b><font color="#FFFFFF">&nbsp;
+Your VxD receives this message when all VxDs have processed System_Exit2
+and the interrupts are disabled.</font></font></font></li>
+</ul>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Most VxDs
+don't need to process those two messages, except when you want to prepare
+the system to enter real mode. You should know that when Windows 95 shuts
+down, it enters real mode. So if your VxD did something to the real-mode
+image that will make it unstable, it should restore the change during this
+time.</font></font></font>
+<br><font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">You
+may wonder why those two exit messages have "</font><b><font color="#FFFF99">2</font></b><font color="#FFFFFF">"
+appended to them.Remember that when the VMM loads the static VxDs, it loads
+the VxDs with the lower initialization order first so that the VxDs can
+rely upon services of the VxDs that load before them. For example, if VxD2
+relies on the services of VxD1, it must specify its initialization order
+to be larger than that of VxD1. The load order would be:</font></font></font>
+<blockquote><b><font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>.....
+VxD1 ===>&nbsp; VxD2 ===> VxD3 .....</font></font></font></b></blockquote>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Now during
+unloading, it stands to reason that the VxDs that initialize later should
+uninitialize first so that they may still call VxD services of the VxDs
+that were loaded before them. In the above example, the order should be:</font></font></font>
+<blockquote><b><font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>....
+VxD3 ===> VxD2 ===> VxD1.....</font></font></font></b></blockquote>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">In the
+above example, if VxD2 called some VxD1's services during initialization,
+it may need to rely on VxD1's services again during unloading. </font><b><font color="#FFFF99">System_Exit2</font></b><font color="#FFFFFF">
+and </font><b><font color="#FFFF99">Sys_Critical_Exit2</font></b><font color="#FFFFFF">
+are sent in </font><b><font color="#66FFFF">reverse initialization order</font></b><font color="#FFFFFF">.
+It means that, when VxD2 receives those messages, VxD1 hasn't done uninitialization
+yet and it can still call VxD1's services. </font><b><font color="#FFFF99">System_Exit</font></b><font color="#FFFFFF">
+and </font><b><font color="#FFFF99">Sys_Critical_Exit</font></b><font color="#FFFFFF">
+messages are not sent in reverse initialization order. It means that when
+you process those two messages, you can't be sure that you can still call
+VxD's services of the VxDs that were loaded before you. Those messages
+should not be used for newer VxDs.</font></font></font>
+<br><font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>There
+are two more exit messages:</font></font></font>
+<ul>
+<li>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">Device_Reboot_Notify2</font></b><font color="#FFFFFF">&nbsp;
+Notifies the VxD that the VMM is going to restart the system. The interupts
+are still enabled during this time.</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">Crit_Reboot_Notify2</font></b><font color="#FFFFFF">&nbsp;
+Notifies the VxD that the VMM is going to restart the system. The interrupts
+are disabled.</font></font></font></li>
+</ul>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">By now,
+you should be able to guess that there are </font><b><font color="#FFFF99">Device_Reboot_Notify</font></b><font color="#FFFFFF">
+and </font><b><font color="#FFFF99">Crit_Reboot_Notify </font></b><font color="#FFFFFF">messages
+but they are not sent in reverse initialization order as the "2" version.</font></font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>Dynamic
+VxD:</font></font></font></h3>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Dynamic
+VxDs can be dynamically loaded and unloaded during Windows 9x sessions.
+This feature is not available under Windows 3.x. The primary goal of dynamic
+VxDs is to support dynamic hardware reconfiguration such as Plug and Play
+devices. However, you can load/unload them from your win32 applications
+as well, making them ideal as your applications' ring-0 extension.</font></font></font>
+<br><font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">The
+example in the previous tutorial is a static VxD. You can convert the example
+into a dynamic VxD by adding the keyword </font><b><font color="#FFFF99">DYNAMIC</font></b><font color="#FFFFFF">
+to the</font><b><font color="#FFFF99"> VXD</font></b><font color="#FFFFFF">
+statement in .DEF file.</font></font></font>
+<blockquote><b><font face="Arial,Helvetica"><font color="#FFFF99"><font size=-1>VXD&nbsp;&nbsp;
+FIRSTVXD&nbsp;&nbsp; DYNAMIC</font></font></font></b></blockquote>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>That's
+all you have to do to convert a static VxD into a dynamic one.</font></font></font>
+<br><font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Dynamic
+VxD can be loaded by:</font></font></font>
+<ul>
+<li>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">Putting
+it in </font><b><font color="#FFFF99">\SYSTEM\IOSUBSYS</font></b><font color="#FFFFFF">
+folder in your Windows folder. The VxDs in this folder will be loaded by
+</font><b><font color="#FFFF99">Input
+Output Supervisor (IOS)</font></b><font color="#FFFFFF">. The VxDs in this
+folder should support layer device drivers so it may not be a good idea
+to load your dynamic VxD this way.</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">Using
+VxD Loader service.<b> </b></font><b><font color="#FFFF99">VxDLDR</font></b><font color="#FFFFFF">
+is a static VxD that can load dynamic VxDs. You can call its services from
+other VxDs or from 16-bit code.</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">Using
+</font><b><font color="#FFFF99">CreateFile</font></b><font color="#FFFFFF">
+API from a Win32 application. You specify the dynamic VxD you want to load
+to CreateFile in the format below:</font></font></font></li>
+
+<ul>&nbsp;
+<br><b><font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>\\.\pathname</font></font></font></b></ul>
+
+<p><br><font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>For
+example, if you want to load a dynamic VxD named FirstVxD which is in the
+current directory, you should do it as follows:</font></font></font>
+<p><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>.data</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>VxDName
+db "\\.\FirstVxD.VXD",0</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>......</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>.data?</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>hDevice
+dd ?</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>.....</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>.code</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>.....</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>invoke
+CreateFile, addr VxDName,0,0,0,0, FILE_FLAG_DELETE_ON_CLOSE,0</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>mov
+hDevice,eax</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>......</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>invoke
+CloseHandle,hDevice</font></font></font></b>
+<br><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>......</font></font></font></b>
+<br>&nbsp;</ul>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">FILE_FLAG_DELETE_ON_CLOSE</font></b><font color="#FFFFFF">
+flag specifies that the VxD is unloaded when the handle returned by </font><b><font color="#FFFF99">CreateFile</font></b><font color="#FFFFFF">
+is closed.</font></font></font>
+<br><font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">If
+you use CreateFile to load a dynamic VxD, the VxD </font><b><font color="#FFFF99">must
+</font></b><font color="#FFFFFF">handle
+</font><b><font color="#FFFF99">w32_DeviceIoControl
+</font></b><font color="#FFFFFF">message.
+</font><b><font color="#FFFF99">VWIN32
+</font></b><font color="#FFFFFF">sends
+this control message to your dynamic VxD when it is first loaded by CreateFile
+method. Your VxD must return 0 in eax in response to this message. </font><b><font color="#FFFF99">w32_DeviceIoControl</font></b><font color="#FFFFFF">
+messages are also sent when the application calls </font><b><font color="#FFFF99">DeviceIoControl</font></b><font color="#FFFFFF">
+API to communicate with the VxD. We will examine </font><b><font color="#FFFF99">DeviceIoControl</font></b><font color="#FFFFFF">
+interface in the later tutorial.</font></font></font>
+<br><font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>A
+dynamic VxD receives one message during initialization:</font></font></font>
+<ul>
+<li>
+<b><font face="Arial,Helvetica"><font color="#FFFF99"><font size=-1>Sys_Dynamic_Device_Init</font></font></font></b></li>
+</ul>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>And one
+control message during termination:</font></font></font>
+<ul>
+<li>
+<b><font face="Arial,Helvetica"><font color="#FFFF99"><font size=-1>Sys_Dynamic_Device_Exit</font></font></font></b></li>
+</ul>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">A dynamic
+VxD won't receive </font><b><font color="#FFFF99">Sys_Critical_Init</font></b><font color="#FFFFFF">,
+</font><b><font color="#FFFF99">Device_Init</font></b><font color="#FFFFFF">
+and </font><b><font color="#FFFF99">Init_Complete</font></b><font color="#FFFFFF">
+control messages because those messages are sent during system VM initialization.
+Other than that, dynamic VxDs receives all other control messages when
+it's in memory. It can do anything a static VxD can do. In short, a dynamic
+VxD is loaded with different mechanisms and receives different initialization/termination
+control messages, other than that, it can do anything a static VxD can
+do.</font></font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#66FFFF"><font size=+0>Other
+System Control Messages</font></font></font></h3>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>During
+the time a VxD stays in memory, it will receive many control messages other
+than those related to initialization and termination. Some of them are
+related to virtual machine management and some to miscellaneous events.
+For example, VM-related control messages are:</font></font></font>
+<ul>
+<li>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Create_VM</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>VM_Critical_Init</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>VM_Suspend</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>VM_Resume</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Close_VM_Notify</font></font></font></li>
+
+<li>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Destroy_VM</font></font></font></li>
+</ul>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>It's your
+responsibility to choose to respond to the control messages you're interested
+in.</font></font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#66FFFF"><font size=+0>Creating
+procedures inside VxD</font></font></font></h3>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>You declare
+a procedure in VxD inside a segment. You should define a segment first
+and then put your procedure inside it. For example, if you want your function
+to be in a pageable segment, you should define a pageable segment first,
+like this:</font></font></font>
+<blockquote><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>VxD_PAGEABLE_CODE_SEG</font></font></font></b>
+<p><b><font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>[Your
+procedure here]</font></font></font></b>
+<p><b><font face="Arial,Helvetica"><font color="#FFCC33"><font size=-1>VxD_PAGEABLE_CODE_ENDS</font></font></font></b></blockquote>
+<font face="Arial,Helvetica"><font size=-1>You can put many procedures
+inside a segment. You as the VxD writer must decide in which segment you
+should put your procedures. If your procedures must be in memory at all
+time such as hardware interrupt handlers, put them in a locked segment.
+Otherwise you should put them in the pageable segment.</font></font>
+<br><font face="Arial,Helvetica"><font size=-1>You define your procedure
+with <b><font color="#FFFF99">BeginProc</font></b> and <b><font color="#FFFF99">EndProc</font></b>
+macros.</font></font>
+<blockquote><font face="Arial,Helvetica"><font size=-1><b><font color="#FFCC33">BeginProc
+</font></b><i>name</i></font></font>
+<p><font face="Arial,Helvetica"><font size=-1><b><font color="#FFCC33">EndProc
+</font></b><i>name</i></font></font></blockquote>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">name</font></b>
+is the name of your procedure. <b><font color="#FFFF99">BeginProc</font></b>
+macro can take several more parameters, you should consult Win95 DDK documentation
+for detail. But most of the time, you can get by with only the name of
+the procedure.</font></font>
+<br><font face="Arial,Helvetica"><font size=-1>You should use <b><font color="#FFFF99">BeginProc-EndProc
+</font></b>macros
+instead of the normal <b><font color="#FFFF99">proc-endp</font></b> directives
+because <b><font color="#FFFF99">BeginProc-EndProc</font></b> macros provide
+more functionality than <b><font color="#FFFF99">proc-endp</font></b>.</font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#66FFFF"><font size=+0>VxD Coding
+Convention</font></font></font></h3>
+
+<h3>
+<font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>Register
+Usage</font></font></font></h3>
+<font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1>Your VxD
+can use any general register, FS and GS. But you should beware about modifying
+segment registers. Especially, you should definitely not alter CS and SS
+unless you are quite positive you know what you're doing. You can use DS
+and ES so long as you remember to restore their values when you return.
+Two flags are especially important: direction and interrupt flags. You
+should not disable interrupts for an extended period of time and if you
+modify the direction flag, don't forget to restore its previous state before
+you return.</font></font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>Parameter-passing
+Convention</font></font></font></h3>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">There
+are two calling conventions for VxD services: register-based and stack-based.
+With register-based services, you pass parameters to the services via various
+registers and you can check the carry flag after calling the service to
+see if the operation is successful. You can not assume that the values
+in the general registers will be preserved after calling the services.
+With stack-based services, you push the parameters on the stack and you
+got the return value in eax. Stack-based services preserve ebx, esi, edi
+and ebp. Most of the register-based services originate from Windows 3.x
+days. Most of the time, you can differentiate between those two kinds of
+services by looking at the names. If the name of the service begins with
+an underscore like </font><b><font color="#FFFF99">_HeapAllocate</font></b><font color="#FFFFFF">,
+it's a stack-based (C) service (except for a few services exported by </font><b><font color="#FFFF99">VWIN32.VXD</font></b><font color="#FFFFFF">).
+If the service name doesn't begin with an underscore, it's a register-based
+service.</font></font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>Calling
+VxD Services</font></font></font></h3>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">You call
+VMM and VxD services by using </font><b><font color="#FFFF99">VMMCall</font></b><font color="#FFFFFF">
+and </font><b><font color="#FFFF99">VxDCall </font></b><font color="#FFFFFF">macros.
+Both macros have exactly the same syntax. You use </font><b><font color="#FFFF99">VMMCall</font></b><font color="#FFFFFF">
+when you want to call VxD services exported by VMM and you use </font><b><font color="#FFFF99">VxDCall</font></b><font color="#FFFFFF">
+when you call services exported by VxDs other than the VMM.</font></font></font>
+<blockquote><font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">VMMCall</font></b><font color="#FFFFFF">
+</font><b><font color="#66FF99">service</font></b><font color="#FFFFFF">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+; for calling register-based service</font></font></font>
+<br><font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">VMMCall&nbsp;</font><font color="#66FF99">
+_service, &lt;argument list></font></b><font color="#FFFFFF">&nbsp;&nbsp;&nbsp;
+; for calling stack-based service</font></font></font></blockquote>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">VMMCall</font></b><font color="#FFFFFF">
+and </font><b><font color="#FFFF99">VxDCall</font></b><font color="#FFFFFF">
+decompose to int 20h followed by a dword that I described in the previous
+tutorial but they are much more convenient to use. In the case of stack-based
+services, you must enclose the argument list with a pair of angle bracket.</font></font></font>
+<blockquote><b><font face="Arial,Helvetica"><font size=-1><font color="#FFFF99">VMMCall&nbsp;</font><font color="#FFFFFF">
+_HeapAllocate, </font><font color="#66FF99">&lt;&lt;size mybuffer>, HeapLockedIfDP></font></font></font></b></blockquote>
+<font face="Arial,Helvetica"><font size=-1><b><font color="#FFFF99">_HeapAllocate</font></b><font color="#FFFFFF">
+is a stack-based service. It accepts two parameters. We must enclose them
+inside an angle bracket. However, the first parameter is an expression
+that the macro may interpret incorrectly, so we put it inside another angle
+bracket.</font></font></font>
+<h3>
+<font face="Arial,Helvetica"><font color="#66FF99"><font size=-1>Flat Addresses</font></font></font></h3>
+<font face="Arial,Helvetica"><font size=-1><font color="#FFFFFF">In older
+tools, the assembler and linker generate incorrect addresses when you use
+</font><b><font color="#FFFF99">offset
+</font></b><font color="#FFFFFF">operator.
+So VxD programmers use </font><b><font color="#FFFF99">offset flat:</font></b><font color="#FFFFFF">
+instead of </font><b><font color="#FFFF99">offset</font></b><font color="#FFFFFF">.
+vmm.inc contains a macro to make it easier. </font><b><font color="#FFFF99">OFFSET32
+</font></b><font color="#FFFFFF">expands
+to </font><b><font color="#FFFF99">offset flat:</font></b><font color="#FFFFFF">.
+So if you want to use offset operator, you should use </font><b><font color="#FFFF99">OFFSET32</font></b><font color="#FFFFFF">
+instead.</font></font></font><font face="Arial,Helvetica"><font color="#FFFFFF"><font size=-1></font></font></font>
+<p><font face="Arial,Helvetica"><font size=-1><b><font color="#66FFFF">Note:</font></b><font color="#FFFFFF">
+I experimented with</font><b><font color="#FFFF99"> offset</font></b><font color="#FFFFFF">
+operator when I wrote this tutorial. It generated correct addresses so
+I think the bug has been removed in MASM 6.14. But just to play safe, you
+should use </font><b><font color="#FFFF99">OFFSET32</font></b><font color="#FFFFFF">
+macro instead of the plain </font><b><font color="#FFFF99">offset</font></b><font color="#FFFFFF">.</font></font></font>
+<br>
+<hr WIDTH="100%">
+<center><b>[<a href="http://www.programminghorizon.com/win32assembly/">Iczelion's Win32 Assembly
+Homepage</a>]</b></center>
+
+</body>
+</html>

@@ -1,0 +1,346 @@
+<html>
+<head>
+<title>ODBC Programming Tutorial: Preparing and Using Statements</title>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+</head>
+
+<body bgcolor="#000000" text="#FFFFFF" link="#FFFFCC" vlink="#FFCCCC" alink="#CCFFCC">
+<h1 align="center"><font face="Tahoma" color="#FFFFCC">Preparing and Using Statements</font></h1>
+<p><font face="Tahoma" size="-1">In this tutorial, we will further our study of 
+  ODBC programming. Specifically, we will learn how to interact with the data 
+  source via ODBC.</font></p>
+<p><font face="Tahoma" size="-1">In the previous tutorial, you know how to make 
+  a connection to a data source. It's the first step. A connection defines a data 
+  path between you and the data source. It's passive. In order to interact with 
+  the data source, you need to use statement. You can think of a statement as 
+  a command you send to a data source. The &quot;command&quot; must be written 
+  in SQL. With statement, you can modify the structure of the data source, query 
+  it for data, update data and delete data.</font></p>
+<p><font face="Tahoma" size="-1">The steps in preparing and using statement are 
+  as follows:</font></p>
+<ol>
+  <li><font face="Tahoma" size="-1">Allocate a statement handle</font></li>
+  <li><font face="Tahoma" size="-1">Create the SQL statement</font></li>
+  <li><font face="Tahoma" size="-1">Execute the statement</font></li>
+  <li><font face="Tahoma" size="-1">Destroy the statement</font></li>
+</ol>
+<h4><font face="Tahoma" color="#FFFFCC">Allocate a statement handle</font></h4>
+<p><font face="Tahoma" size="-1">You allocate a statement handle by calling<font color="#FFFFCC"><b> 
+  SQLAllocHandle</b></font>, passing it the appropriate arguments. For example,</font></p>
+<p><font face="Tahoma" size="-1"><b><font color="#33CCCC">.data?<br>
+  hStmt dd ?</font></b></font></p>
+<p><font face="Tahoma" size="-1" color="#33CCCC"><b>.code<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;......<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke SQLAllocHandle, SQL_HANDLE_STMT, hConn, 
+  addr hStmt</b></font></p>
+<h4><font face="Tahoma" color="#FFFFCC">Create the SQL statement</font></h4>
+<p><font face="Tahoma" size="-1">This part, you have to help yourself. You must 
+  learn about SQL grammar. For example, if you want to create a table, you need 
+  to understand <font color="#CCFFCC"><b>CREATE TABLE</b></font>. </font></p>
+<h4><font face="Tahoma" color="#FFFFCC">Execute the statement</font></h4>
+<p><font face="Tahoma" size="-1">There are four ways of executing a statement, 
+  depending on when they are compiled (prepared) by the database engine and who 
+  defines them.</font></p>
+<table border="1" cellspacing="1" cellpadding="3" align="center">
+  <tr> 
+    <td bgcolor="#000099"><b><font face="Tahoma" size="-1">Direct Execution</font></b></td>
+    <td bgcolor="#003333"><font face="Tahoma" size="-1">Your program defines the 
+      SQL statement. The statement is compiled and executed at runtime in one 
+      step.</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#000099"><b><font face="Tahoma" size="-1">Prepared Execution</font></b></td>
+    <td bgcolor="#003333"><font face="Tahoma" size="-1">Your program also defines 
+      the SQL statement. However, the preparation and execution are divided into 
+      two steps: first the SQL statement is prepared (compiled) and then it is 
+      executed. With this method, you can compile the SQL statement once and then 
+      execute the same SQL statement multiple times. It saves time.</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#000099"><b><font face="Tahoma" size="-1">Procedures</font></b></td>
+    <td bgcolor="#003333"><font face="Tahoma" size="-1">The SQL statements are 
+      compiled and stored at the data source. Your program calls those statements 
+      at run time.</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#000099"><font face="Tahoma" size="-1"><b>Catalog</b></font></td>
+    <td bgcolor="#003333"><font face="Tahoma" size="-1">The SQL statements are 
+      hardcoded into the ODBC driver. The purpose of catalog functions is to return 
+      predefined result sets such as the names of the tables in the database. 
+      All in all, catalog functions are used to obtain information about the data 
+      source. Your program calls them at run time.</font></td>
+  </tr>
+</table>
+<p><font face="Tahoma" size="-1">These four methods have their pros and cons. 
+  Direct execution is good when you run a particular SQL statement only once. 
+  If you need to run a particular statement several times in succession, you'd 
+  better use prepared execution because the SQL statement will be compiled the 
+  first time it runs. On subsequent runs, it will execute faster because the statement 
+  is already compiled. Procedures are the best choices if you want speed. Because 
+  the procedures are already compiled and stored at the data source, they run 
+  fast. The downside is that not all data stores support procedures. Catalog is 
+  for obtaining information about the structure of the data source.</font></p>
+<p><font face="Tahoma" size="-1">In this tutorial, we will focus on direct execution 
+  and prepared execution because they are done on our application's side. Writing 
+  procedures (stored procedures) are DBMS-specific. We will make use of catalog 
+  functions in the future.</font></p>
+<h4><font face="Tahoma" color="#FFFFCC">Direct Execution</font></h4>
+<p><font face="Tahoma" size="-1">To execute your SQL statement directly and instantly, 
+  call SQLExecDirect which has the following syntax:</font></p>
+<blockquote> 
+  <pre><font face="Tahoma"><b><font color="#33CCCC">SQLExecDirect proto StatementHandle:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;pStatementText:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;TextLength:DWORD</font></b></font></pre>
+</blockquote>
+<ul>
+  <li><font color="#FFCCFF" face="Tahoma"><b><font size="-1">StatementHandle</font></b></font><font face="Tahoma" size="-1">. 
+    The handle to the statement you want to use</font></li>
+  <li><font color="#FFCCFF" face="Tahoma"><b><font size="-1">pStatementText</font></b></font><font face="Tahoma" size="-1">. 
+    The pointer to the SQL string you want to execute</font></li>
+  <li><font color="#FFCCFF" face="Tahoma"><b><font size="-1">TextLength</font></b></font><font face="Tahoma" size="-1">. 
+    The length of the SQL string.</font></li>
+</ul>
+<p><font face="Tahoma" size="-1">The possible return values are:</font></p>
+<table border="1" cellspacing="1" cellpadding="3" align="center">
+  <tr> 
+    <td bgcolor="#003399"><b><font face="Tahoma" size="-1">SQL_SUCCESS</font></b></td>
+    <td bgcolor="#333300"><font face="Tahoma" size="-1">The operation is successful.</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#003399"><b><font face="Tahoma" size="-1">SQL_SUCCESS_WITH_INFO</font></b></td>
+    <td bgcolor="#333300"><font face="Tahoma" size="-1">The operation is successful 
+      and it may encounter a non-fatal error.</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#003399"><b><font face="Tahoma" size="-1">SQL_ERROR</font></b></td>
+    <td bgcolor="#333300"><font face="Tahoma" size="-1">The operation failed</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#003399"><b><font face="Tahoma" size="-1">SQL_INVALID_HANDLE</font></b></td>
+    <td bgcolor="#333300"><font face="Tahoma" size="-1">The statement handle you 
+      gave to the function was invalid</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#003399"><b><font face="Tahoma" size="-1">SQL_NEED_DATA</font></b></td>
+    <td bgcolor="#333300"><font face="Tahoma" size="-1">If the SQL statement included 
+      one or more parameters and you failed to supply them before execution, you'll 
+      get this return value. You then need to submit the parameters via <font color="#FFFFCC"><b>SQLParamData</b></font> 
+      or <font color="#FFFFCC"><b>SQLPutData</b></font>.</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#003399"><b><font face="Tahoma" size="-1">SQL_NO_DATA</font></b></td>
+    <td bgcolor="#333300"><font face="Tahoma" size="-1">If your SQL statement 
+      doesn't return a result set, ie. it's just an action query, you get this 
+      value so you know that the action completed successfully but no result set 
+      is returned.</font></td>
+  </tr>
+  <tr> 
+    <td bgcolor="#003399"><b><font face="Tahoma" size="-1">SQL_STILL_EXECUTING</font></b></td>
+    <td bgcolor="#333300"><font face="Tahoma" size="-1">If you execute the statement 
+      asynchronously, <font color="#FFFFCC"> <b>SQLExecDirect</b></font> returns 
+      immediately with this value, indicating that the statement is being processed. 
+      By default, ODBC drivers operate in synchronous mode which is good if you 
+      use a multithreading OS. If you want to execute asynchronously, you can 
+      set the statement attribute with <font color="#FFFFCC"><b>SQLSetStmtAttr</b></font>.</font></td>
+  </tr>
+</table>
+<p><font face="Tahoma" size="-1"><b><font color="#33CCCC">Example:</font></b></font></p>
+<p><font color="#33CCCC" face="Tahoma"><b><font size="-1">.data<br>
+  SQLStmt db &quot;select * from Sales&quot;,0</font></b></font></p>
+<p><font face="Tahoma" size="-1"><b><font color="#33CCCC">.data?<br>
+  hStmt dd ?</font></b></font></p>
+<p><font color="#33CCCC" face="Tahoma"><b><font size="-1">.code<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.....<br>
+  </font></b></font><font face="Tahoma" size="-1" color="#33CCCC"><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke 
+  SQLAllocHandle, SQL_HANDLE_STMT, hConn, addr hStmt</b></font><font face="Tahoma"><br>
+  <font size="-1"><b><font color="#33CCCC">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.if 
+  ax==SQL_SUCCESS || ax==SQL_SUCCESS_WITH_INFO </font></b></font><br>
+  <font color="#33CCCC"><b><font size="-1">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke 
+  SQLExecDirect, hStmt, addr SQLStmt, sizeof SQLStmt</font></b></font></font></p>
+<h4><font face="Tahoma" color="#FFFFCC">Prepared Execution</font></h4>
+<p><font face="Tahoma" size="-1">The process of executing an SQL statement is 
+  divided into two distince phases. In the first phase, you must *prepare* the 
+  statement by calling <font color="#FFFFCC"><b>SQLPrepare</b></font>. Next, you 
+  call <font color="#FFFFCC"><b>SQLExecute</b></font> to actually run the statement. 
+  With prepared execution, you can call <font color="#FFFFCC"><b>SQLExecute</b></font> 
+  on the same SQL statement any number of times. Combined with using SQL parameters, 
+  this method is very effective for running the same SQL statement over and over 
+  again.</font></p>
+<p><font face="Tahoma" size="-1"><b><font color="#FFFFCC">SQLPrepare</font></b> 
+  takes the same three parameters as <font color="#FFFFCC"><b>SQLExecDirect</b></font> 
+  so I won't show its definition here. <font color="#FFFFCC"><b>SQLExecute</b></font> 
+  has the following syntax:</font></p>
+<blockquote> 
+  <pre><font face="Tahoma"><b><font color="#33CCCC">SQLExecute proto StatementHandle:DWORD</font></b></font></pre>
+</blockquote>
+<p><font face="Tahoma" size="-1">With only one parameter, I don't think it needs 
+  explanation ;)</font></p>
+<p><font face="Tahoma" size="-1" color="#33CCCC"><b>Example:</b></font></p>
+<p><font color="#33CCCC" face="Tahoma"><b><font size="-1">.data<br>
+  SQLStmt db &quot;select * from Sales&quot;,0</font></b></font></p>
+<p><font face="Tahoma" size="-1"><b><font color="#33CCCC">.data?<br>
+  hStmt dd ?</font></b></font></p>
+<p><font color="#33CCCC" face="Tahoma"><b><font size="-1">.code<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.....<br>
+  </font></b></font><font face="Tahoma" size="-1" color="#33CCCC"><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke 
+  SQLAllocHandle, SQL_HANDLE_STMT, hConn, addr hStmt</b></font><font face="Tahoma"><br>
+  <font size="-1"><b><font color="#33CCCC">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.if 
+  ax==SQL_SUCCESS || ax==SQL_SUCCESS_WITH_INFO </font></b></font><br>
+  <font color="#33CCCC"><b><font size="-1">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke 
+  SQLPrepare, hStmt, addr SQLStmt, sizeof SQLStmt<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke SQLExecute, hStmt</font></b></font></font></p>
+<p><font face="Tahoma" size="-1">You may wonder what the advantage of prepared 
+  execution over direct execution is. From the above examples, it's not apparent. 
+  We need to know about statement parameters to be able to appreciate it fully.</font></p>
+<h4><font face="Tahoma" color="#FFFFCC">Statement Parameters</font></h4>
+<p><font face="Tahoma" size="-1">Parameters, as mentioned here, are variables 
+  that are used by SQL statements. For example, if we have a table named &quot;employee&quot; 
+  that has three fields, &quot;name&quot;, &quot;surname&quot;, and &quot;TelephoneNo&quot; 
+  and we need to find the telephone no. of an employee named &quot;Bob&quot;, 
+  we can use the following SQL statement:</font></p>
+<blockquote> 
+  <pre><font face="Tahoma"><b><font color="#CCFFCC">select telephoneNo from employee where name='Bob'</font></b></font></pre>
+</blockquote>
+<p><font face="Tahoma" size="-1">This SQL statement works the way we want but 
+  what if you want to find the telephone no. of another employee? If you don't 
+  use a parameter, you don't have any choice but to construct a new SQL string 
+  and compile/run it again.</font></p>
+<p><font face="Tahoma" size="-1">Now let's say we can't tolerate this inefficiency 
+  anymore. We can use a parameter to our advantage. In our example above, we must 
+  replace the string/value with ? (called parameter marker). The SQL string will 
+  be:</font></p>
+<blockquote> 
+  <pre><font face="Tahoma"><b><font color="#CCFFCC">select telephoneNo from employee where name=?</font></b></font></pre>
+</blockquote>
+<p><font face="Tahoma" size="-1">Think a bit about this: How can the ODBC driver 
+  know what value it should put in place of the parameter marker? The answer: 
+  we must supply it with the desired value. The method is called <font color="#CCFFCC"><b>parameter 
+  binding</b></font>. Simply, it's the process of associating a parameter marker 
+  to a variable in your application. In the above example, we need to create a 
+  string buffer and then tell the ODBC driver that when it needs the actual value 
+  of a parameter, it should obtain the value from the string buffer we provided. 
+  Once a parameter is bound to a variable, it remains bound to that variable until 
+  it's bound to a different variable, or until all parameters are unbound by calling 
+  <font color="#FFFFCC"> <b>SQLFreeStmt</b></font> with<font color="#CCFFCC"><b> 
+  SQL_RESET_PARAMS</b></font> or until the statement is released.</font></p>
+<p><font face="Tahoma" size="-1">You bind a parameter to a variable by calling 
+  <font color="#FFFFCC"><b>SQLBindParameter</b></font> which has the following 
+  syntax:</font></p>
+<ul>
+  <li> 
+    <pre><font face="Tahoma"><b><font color="#CCFFCC">SQLBindParameter proto StatementHandle:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ParameterNumber:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;InputOutputType:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ValueType:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ParameterType:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ColumnSize:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;DecimalDigits:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ParameterValuePtr:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;BufferLength:DWORD,<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;pStrLenOrIndPtr:DWORD</font></b></font></pre>
+  </li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>StatementHandle</b></font><font face="Tahoma" size="-1"> 
+    The handle of the statement.</font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>ParameterNumber </b></font><font face="Tahoma" size="-1">The 
+    parameter number, starting from 1. This is the way ODBC uses to identify the 
+    parameter markers. If there are three parameters, the leftmost one is parameter 
+    no.1 and the rightmost is parameter no.3</font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>InputOutputType </b></font><font face="Tahoma" size="-1">A 
+    flag to specify whether this parameter is for input or output. Input here 
+    means the ODBC driver grabs the value in the parameter for its own use while 
+    Output means the ODBC driver will place the result in the parameter when the 
+    operation was done. Most of the time, we use parameter for input. Output parameter 
+    is usually associated with stored procedures. Two possible values are: <font color="#CCFFCC"><b>SQL_PARAM_INPUT</b></font>, 
+    <font color="#CCFFCC"> <b>SQL_PARAM_INPUT_OUTPUT</b></font> and <font color="#CCFFCC"><b>SQL_PARAM_OUTPUT</b></font></font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>ValueType</b></font><font face="Tahoma" size="-1"> 
+    Specify the type of the variable or buffer in your application, that you want 
+    to bind to the parameter. There is a list of constants for the available types. 
+    Their names begin with <font color="#CCFFCC"><b>SQL_C_</b></font></font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>ParameterType</b></font><font face="Tahoma" size="-1"> 
+    Specify the SQL type of the parameter. For example, if the SQL parameter is 
+    a text field, you must put the value <font color="#CCFFCC"><b>SQL_CHAR</b></font> 
+    here. You need to look up the complete list from ODBC Programmer's reference 
+    on MSDN.</font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>ColumnSize</b></font><font face="Tahoma" size="-1"> 
+    The size of the parameter or you can think of this field as the size of the 
+    column (field) associated with the parameter marker. In our example, our parameter 
+    marker is used as a criteria on the column &quot;name&quot;. If that column 
+    is defined as 20 bytes in size, you should pass 20 in <font color="#FFCCFF"><b>ColumnSize</b></font>.</font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>DecimalDigits </b></font><font face="Tahoma" size="-1">The 
+    number of decimal places of the column associated with the parameter marker.</font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>ParameterValuePtr</b></font><font face="Tahoma" size="-1"> 
+    A pointer to a buffer for the parameter's data. </font></li>
+  <li><font color="#FFCCFF" face="Tahoma" size="-1"><b>BufferLength</b></font><font face="Tahoma" size="-1"> 
+    The size of the buffer pointed to by <font color="#FFCCFF"><b>ParameterValuePtr</b></font>.</font></li>
+  <li><font size="-1" color="#FFCCFF" face="Tahoma"><b>pStrLenOrIndPtr</b></font><font face="Tahoma" size="-1"> 
+    This is a pointer to a dword variable that contains one of the following values:</font> 
+    <ul>
+      <li><font face="Tahoma" size="-1" color="#FFFFCC">The length of the parameter 
+        value stored in the buffer pointed to by ParameterValuePtr</font><font face="Tahoma" size="-1">. 
+        This value is ignored unless the parameter type is a text string or binary. 
+        Don't confuse this with <font color="#FFCCFF"><b>BufferLength</b></font>. 
+        An example would make it clear. Suppose the parameter is a text string. 
+        The column is 20 bytes wide. So you allocate a 21-byte buffer and pass 
+        its address to <font color="#FFCCFF"><b>ParameterValuePtr</b></font>. 
+        Just before calling <font color="#FFFFCC"><b>SQLExecute</b></font>, you 
+        put the string &quot;Bob&quot; into the buffer. This string is 3 bytes 
+        long thus you need to put the value 3 in the variable pointed to by <font color="#FFCCFF"><b>pStrLenOrIndPtr</b></font>.</font></li>
+      <li><font face="Tahoma" size="-1" color="#FFFFCC">SQL_NTS</font><font face="Tahoma" size="-1">. 
+        The parameter value is a null-terminated string. </font></li>
+      <li><font face="Tahoma" size="-1" color="#FFFFCC">SQL_NULL_DATA</font><font face="Tahoma" size="-1">. 
+        The parameter value is NULL. </font></li>
+      <li><font face="Tahoma" size="-1" color="#FFFFCC">SQL_DEFAULT_PARAM</font><font face="Tahoma" size="-1">. 
+        A procedure is to use the default value of a parameter, rather than a 
+        value retrieved from the application. This is applicable only to stored 
+        prcoedures which have default parameter values defined.</font></li>
+      <li><font face="Tahoma" size="-1" color="#FFFFCC">SQL_DATA_AT_EXEC</font><font face="Tahoma" size="-1">. 
+        The data for the parameter will be sent with <font color="#FFFFCC"><b>SQLPutData</b></font>. 
+        Since the data may be too large to hold in memory such as the data in 
+        a whole file, you tell the ODBC driver that you will send the data to 
+        it via <font color="#FFFFCC"><b>SQLPutData</b></font> instead.<br>
+        <br>
+        So many possible values for<font color="#FFCCFF"><b> pStrLenOrIndPtr</b></font>, 
+        you would surely say. But mostly, we will use only the first or third 
+        option</font></li>
+    </ul>
+  </li>
+</ul>
+<p><font face="Tahoma" size="-1"><b><font color="#33CCCC">Example:</font></b></font></p>
+<p><font color="#33CCCC" face="Tahoma"><b><font size="-1">.data<br>
+  SQLString db &quot;select telephoneNo from employee where name=?&quot;,0<br>
+  Sample1 db &quot;Bob&quot;,0<br>
+  Sample2 db &quot;Mary&quot;,0</font></b></font></p>
+<p><font color="#33CCCC" face="Tahoma"><b><font size="-1">.data?<br>
+  buffer db 21 dup(?)<br>
+  StrLen dd ?</font></b></font></p>
+<p><font color="#33CCCC" face="Tahoma"><b><font size="-1">.code<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;........<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke SQLPrepare, hStmt, addr SQLString,sizeof 
+  SQLString <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke SQLBindParameter, hStmt, 1, SQL_PARAM_INPUT, 
+  SQL_C_CHAR, SQL_CHAR, 20, 0, addr buffer, sizeof buffer, addr StrLen<br>
+  ;===========================================<br>
+  ; First run<br>
+  ;=========================================== <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke lstrcpy, addr buffer, addr Sample1<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov StrLen, sizeof Sample1<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke SQLExecute, hStmt<br>
+  ;===========================================<br>
+  ; Second run<br>
+  ;=========================================== <br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke lstrcpy, addr buffer, addr Sample2<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mov StrLen, sizeof Sample2<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;invoke SQLExecute, hStmt<br>
+  </font></b></font></p>
+<p><font face="Tahoma" size="-1">Note that we bind the parameter to a buffer only 
+  once and then we modify the content of the buffer and call <font color="#FFFFCC"><b>SQLExecute 
+  </b></font>several times. No need to call <font color="#FFFFCC"><b>SQLPrepare</b></font> 
+  again. The ODBC driver knows where to find the parameter value it needs because 
+  we &quot;told&quot; it by calling <font color="#FFFFCC"><b>SQLBindParameter</b></font>.</font></p>
+<p><font face="Tahoma" size="-1">We will ignore the records returned by the query 
+  for now. Accessing and using the result set is the subject of the future tutorials.</font></p>
+<p><font face="Tahoma" size="-1">Supposed that you're done with a particular SQL 
+  statement and you want to execute a new statement, you need not allocate a new 
+  statement handle. You should unbind the parameters (if any) by calling <font color="#FFFFCC"><b>SQLFreeStmt</b></font> 
+  with <font color="#CCFFCC"><b>SQL_UNBIND</b></font> and <font color="#CCFFCC"><b>SQL_RESET_PARAMS</b></font>. 
+  Then you can &quot;reuse&quot; the statement handle for the next SQL statement.</font> 
+</p>
+<h4><font face="Tahoma" color="#FFFFCC">Freeing the statement</font> </h4>
+<p><font face="Tahoma" size="-1">It's done by calling <font color="#FFFFCC"><b>SQLFreeHandle</b></font>.</font></p>
+<hr>
+<p align="center"><font face="Tahoma" size="-1"><b>[<a href="http://www.programminghorizon.com/win32assembly/">Iczelion's 
+  Win32 Assembly Homepage</a>]</b></font></p>
+<p>&nbsp;</p>
+</body>
+</html>

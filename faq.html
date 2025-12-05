@@ -1,0 +1,107 @@
+<html>
+<head>
+<title>Win32asm Frequently Asked Questions</title>
+<meta http-equiv="Content-Type" content="text/html; charset=">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+</head>
+
+<body bgcolor="#FFFFFF">
+<h1 align="center"><font face="Tahoma">Win32asm FAQs For Beginners</font></h1>
+<p align="left">
+<font face="Tahoma" size="-1"><a href="#1">1. About this FAQ</a></font><br>
+<font face="Tahoma" size="-1"><a href="#2">2.What is win32asm?</a></font><br>
+<font face="Tahoma" size="-1"><a href="#3">3.What do I need to start programming in win32asm?</a></font><br>
+<font face="Tahoma" size="-1"><a href="#4">4.Where can I get help about win32asm programming?</a></font> </p>
+<hr noshade>
+<p><font face="Tahoma"><b><font color="#003399"><a name="1"></a>About this FAQ</font></b></font></p>
+<p align="left"><font face="Tahoma" size="-1">This is the compilation of the questions
+  I think the newcomers to win32asm usually ask. This FAQ is maintained by me,
+  Iczelion. You may contact me via email, <a href="mailto:Iczelion@win32asm.cjb.net">Iczelion@win32asm.cjb.net</a></font></p>
+<hr noshade>
+<p><font face="Tahoma"><b><font color="#003399"><a name="2"></a>What is win32asm?</font></b></font></p>
+<p><font face="Tahoma" size="-1">win32asm is the term used to describe the use
+  of assembly language to create 32-bit Windows programs. It's not a language
+  by itself. You can use various assemblers to program in win32asm.</font></p>
+<hr noshade>
+<p><font face="Tahoma"><b><font color="#003399"><a name="3"></a>What do I need
+  to start programming in win32asm?</font></b></font></p>
+<p align="left"><font face="Tahoma" size="-1">At the minimum, you need 32-bit
+  Windows :) It can be Windows 95/98/NT/2000. In my opinion, the better platform
+  to program in is Windows NT/2000 because they are more stable. Furthermore,
+  small errors which are passed uncomplained by Windows 95/98 will be noticed
+  immediately if the program runs on Windows NT/2000. I have not yet tried Windows
+  XP.</font></p>
+<p align="left"><font face="Tahoma" size="-1">You must already know some basics
+  about assembly language. If you are a complete newbie to assembly language,
+  you can find numerous tutorials on the web. The complete assembly book on the
+  web is <a href="http://www.plantation-productions.com/Webster/Win32Asm/index.html">Randal Hyde's
+   The Art of Assembly Language Programming</a>. Note that the book deals with
+  16-bit assembly under DOS. However, the basic commands are the same whether
+  they are used under DOS/Windows or Linux. I have yet to find tutorials that
+  teach 32-bit assembly language from the grounds up. Currently, I heard Randal
+  Hyde, the author of the Art of Assembly Language is writing 32-bit asm tutorials
+  but they are based on his HLA (High-Level Assembly).The next step is to get
+  more knowledge about general Windows programming. At this point, the best book
+  you can get is Charles Petzold's Programming Windows. This book is not available
+  online. You can buy it from your local bookstores. You'll find that this book
+  is more than worth your money as I did years ago.</font></p>
+<p align="left"><font face="Tahoma" size="-1">You can now combine your knowledge
+  about assembly language and Windows programming. To make the process easier,
+  I wrote several tutorials about the topic. You can find them on <a href="http://www.programminghorizon.com/win32assembly">
+  http://www.programminghorizon.com/win32assembly</a>.</font></p>
+<p align="left"><font face="Tahoma" size="-1">The tools you need are:</font></p>
+<ul>
+  <li><font face="Tahoma"><b><font color="#990099">Assembler/Linker</font></b></font><font face="Tahoma" size="-1">.
+    There are several assemblers which you can use. I prefer Microsoft Macro Assembler
+    (MASM). You can download it free from <a href="http://www.movsd.com">http://www.movsd.com</a>.
+    It's included in the package called MASM32. You can also use Borland/InPrise
+    Turbo Assembler (TASM) and NetWide Assembler (NASM). TASM is not updated as
+    a separate product anymore. The latest version is 5.0r. Furthermore, it's
+    not free. NASM is a freeware assembler. However, as far as I know, its focus
+    is not on win32asm. It's more useful on Linux. You can download the latest
+    version of NASM from <a href="http://www.nasm.us/">its
+    main page</a>. A new freeware assembler named <a href="http://betov.free.fr/spasm.html">SpAsm</a>
+    is also available. It includes an IDE with integrated debugger.</font></li>
+  <li><font color="#990099"><b><font face="Tahoma">Text Editor/IDE.</font></b></font>
+    <font face="MS Sans Serif" size="-1">You can use any text editor. I currently
+    use <a href="http://www.ultraedit.com">UltraEdit</a>. Some prefers <a href="http://www.winedit.com/">WinEdit</a>.</font>
+    <font face="Tahoma" size="-1">Justin Decker coded <a href="http://sourceforge.net/projects/visualasm/">VisualASM</a>,
+    an IDE for MASM. For TASM users, you may find <a href="http://sourceforge.net/projects/guitasm8086/">TASM
+    IDE</a> to your liking. You can find a list of IDEs on my site. At the time
+    of this writing (10/28/2001), the most advanced IDE is RadASM by KetilO.</font></li>
+  <li><font face="Tahoma" color="#990099"><b>Resource editor</b></font><font face="Tahoma" size="-1">.
+    If you need to design dialog boxes, menus, icons, cursors etc, you need a
+    good resource editor. There are several around. For example, Borland Resource
+    Workshop (BRW), Symantec Resource Editor. I prefer the integrated resource
+    editor of Visual C++ IDE. RadASM also includes a nice visual dialog editor.</font></li>
+  <li><font face="Tahoma" color="#990099"><b>Win32 API Reference.</b></font><font face="Tahoma" size="-1">
+    You'll need to look up this reference frequently in your programming career.
+    You can download the free version from <a href="files/win32api.zip">here</a>. However, this reference is getting outdated. You'll not find information
+    on the newer technologies in it. The most updated reference for this kind
+    of things is <a href="http://msdn.microsoft.com">Microsoft
+    Developer Network</a>. If you can buy the CD version, it'll be a great resource
+    in your arsenal of knowledge.</font></li>
+  <li><font face="Tahoma" color="#990099"><b>Debugger.</b></font><font face="Tahoma" size="-1">
+    Believe me, you need a debugger to root out the bugs in your own programs.
+    The best software debugger you can buy is <a href="http://www.numega.com/default.htm">SoftICE</a>.
+    A free debugger by Netwalker can be downloaded from<a href="files/nwdbg03.zip">
+    here</a></font></li>
+</ul>
+<p><font face="Tahoma" size="-1">In summary, if you want to use MASM, download
+  <a href="http://www.movsd.com">MASM32 package</a> and start reading <a href="http://www.programminghorizon.com/win32assembly">my
+  win32asm tutorials</a>. I highly recommend that you use MASM: 99% of win32asm
+  programmers use MASM so you can easily obtain lots of support.</font></p>
+<hr noshade>
+<p><font face="Tahoma"><b><font color="#003399"><a name="#4"></a>Where can I get
+  help about win32asm programming?</font></b></font></p>
+<p><font face="Tahoma" size="-1"><b>Note From current site holder:</b> Iczelion
+    pointed message board and also email and other contact infos has gone and no longer valid. So I edited this part of website to.
+    For now you can post your questions in one of the forums below.<br />
+ <a href="http://www.masm32.com/board/">Masm32 Forum</a><br />
+ <a href="http://board.flatassembler.net/">Fasm Forum</a><br />
+ Or <br />
+ <a href="http://forum.nasm.us/">Nasm Forum</a><br />
+    </font></p>
+</body>
+</html>
